@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/pixel-thief-logo.jpg" width="500" alt="Pixel Thief key art">
+  <img src="public/pixel-thief-logo.jpg" width="400" alt="Pixel Thief key art">
 </p>
 
 <h1 align="center">Pixel Thief</h1>
