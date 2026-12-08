@@ -1,0 +1,129 @@
+const { app, BrowserWindow, ipcMain, nativeImage, screen, shell } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const STORAGE_CHANNEL = 'pixel-thief:save-storage';
+const SAVE_DIRECTORY_CHANNEL = 'pixel-thief:save-directory';
+const SAVE_FILES = new Map([
+  ['pixel_thief_robintown_save_slots_v1', 'save-slots-v1.json'],
+  ['pixel_thief_robintown_checkpoint_v1', 'checkpoint-v1.json'],
+]);
+const MAX_SAVE_BYTES = 8 * 1024 * 1024;
+
+function saveDirectory() {
+  return path.join(app.getPath('userData'), 'saves');
+}
+
+function resolveSavePath(key) {
+  const filename = SAVE_FILES.get(key);
+  if (!filename) {
+    throw new Error('The requested save-storage key is not supported.');
+  }
+  return path.join(saveDirectory(), filename);
+}
+
+function handleStorageRequest(operation, key, value) {
+  const filePath = resolveSavePath(key);
+
+  if (operation === 'get') {
+    try {
+      const content = fs.readFileSync(filePath, 'utf8');
+      JSON.parse(content);
+      return { ok: true, value: content };
+    } catch (error) {
+      if (error.code === 'ENOENT') return { ok: true, value: null };
+      return { ok: false, error: 'Could not read the local save file.' };
+    }
+  }
+
+  if (operation === 'set') {
+    if (typeof value !== 'string' || Buffer.byteLength(value, 'utf8') > MAX_SAVE_BYTES) {
+      return { ok: false, error: 'The local save data is invalid or too large.' };
+    }
+    try {
+      const parsed = JSON.parse(value);
+      fs.mkdirSync(saveDirectory(), { recursive: true });
+      fs.writeFileSync(filePath, JSON.stringify(parsed, null, 2), 'utf8');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Could not write the local save file.' };
+    }
+  }
+
+  if (operation === 'remove') {
+    try {
+      fs.rmSync(filePath, { force: true });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Could not remove the local save file.' };
+    }
+  }
+
+  return { ok: false, error: 'The requested save-storage operation is not supported.' };
+}
+
+function registerStorageBridge() {
+  ipcMain.on(STORAGE_CHANNEL, (event, operation, key, value) => {
+    try {
+      event.returnValue = handleStorageRequest(operation, key, value);
+    } catch {
+      event.returnValue = { ok: false, error: 'The save-storage request was rejected.' };
+    }
+  });
+  ipcMain.on(SAVE_DIRECTORY_CHANNEL, (event, operation) => {
+    if (operation === 'open') {
+      fs.mkdirSync(saveDirectory(), { recursive: true });
+      shell.openPath(saveDirectory());
+    }
+    event.returnValue = saveDirectory();
+  });
+}
+
+function optionalWindowIcon() {
+  const iconPath = path.join(app.getAppPath(), 'public', 'pixel-thief-logo.jpg');
+  if (!fs.existsSync(iconPath)) return undefined;
+  const image = nativeImage.createFromPath(iconPath);
+  return image.isEmpty() ? undefined : image;
+}
+
+function createWindow() {
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
+  const windowOptions = {
+    width: Math.min(1920, workArea.width),
+    height: Math.min(1080, workArea.height),
+    minWidth: 1024,
+    minHeight: 600,
+    useContentSize: true,
+    center: true,
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  };
+  const icon = optionalWindowIcon();
+  if (icon) windowOptions.icon = icon;
+
+  const window = new BrowserWindow(windowOptions);
+  window.removeMenu();
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.once('ready-to-show', () => window.show());
+  window.loadFile(path.join(app.getAppPath(), 'dist', 'PixelThief.html'));
+}
+
+app.whenReady().then(() => {
+  registerStorageBridge();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

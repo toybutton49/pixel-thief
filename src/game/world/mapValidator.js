@@ -1,0 +1,380 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
+import { TILE_SIZE } from '../data/gameData.js';
+import { findPathAStar, isTileWalkableForAI } from './astar.js';
+import { isInteriorFloorTile } from './floorBuilder.js';
+
+/**
+ * Pure Procedural Mission Map Rule & Structural Containment Validator.
+ * Uses an exterior border flood-fill to mathematically guarantee that all safes,
+ * objectives, loot, hiding spots, vents, hazards, and patrols are sealed inside
+ * structure walls, while spawn and getaway extraction remain safe outside.
+ */
+
+function isPerimeterBarrier(tile) {
+  return (
+    tile === 'wall' ||
+    tile === 'door_open' ||
+    tile === 'door_closed' ||
+    tile === 'door_locked'
+  );
+}
+
+export function computeExteriorFloodFill(tiles) {
+  const height = tiles.length;
+  const width = tiles[0] ? tiles[0].length : 0;
+  const exterior = new Set();
+  const queue = [];
+
+  const enqueue = (tx, ty) => {
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return;
+    const key = `${tx},${ty}`;
+    if (exterior.has(key)) return;
+    if (isPerimeterBarrier(tiles[ty][tx])) return;
+    exterior.add(key);
+    queue.push({ tx, ty });
+  };
+
+  for (let x = 0; x < width; x++) {
+    enqueue(x, 0);
+    enqueue(x, height - 1);
+  }
+  for (let y = 0; y < height; y++) {
+    enqueue(0, y);
+    enqueue(width - 1, y);
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    enqueue(cur.tx + 1, cur.ty);
+    enqueue(cur.tx - 1, cur.ty);
+    enqueue(cur.tx, cur.ty + 1);
+    enqueue(cur.tx, cur.ty - 1);
+  }
+
+  return exterior;
+}
+
+export function validateMissionMap(map) {
+  const violations = [];
+
+  if (!map || !Array.isArray(map.floors) || map.floors.length < 2) {
+    violations.push('Map must contain at least 2 floors.');
+    return { valid: false, violations };
+  }
+
+  const f1 = map.floors[0];
+  const f2 = map.floors[1];
+
+  const spawnTile = f1.tiles[map.spawn.ty]?.[map.spawn.tx];
+  if (spawnTile !== 'street' && spawnTile !== 'extraction') {
+    violations.push(
+      `Spawn tile (${map.spawn.tx},${map.spawn.ty}) must be exterior street, got ${String(spawnTile)}.`
+    );
+  }
+  for (const ex of map.extractionZone) {
+    const t = f1.tiles[ex.ty]?.[ex.tx];
+    if (t !== 'extraction') {
+      violations.push(
+        `Extraction tile (${ex.tx},${ex.ty}) must be extraction, got ${String(t)}.`
+      );
+    }
+  }
+
+  let foundPrimary = false;
+  let foundSide = false;
+
+  for (const floor of map.floors) {
+    const exterior = computeExteriorFloodFill(floor.tiles);
+    const occupiedInteractables = new Set();
+    const stairCoords = new Set(floor.stairs.map((s) => `${s.tx},${s.ty}`));
+    const blockingProps = new Set(
+      floor.props.filter((p) => p.blocksMovement).map((p) => `${p.tx},${p.ty}`)
+    );
+    const occupiedProps = new Set(floor.props.map((p) => `${p.tx},${p.ty}`));
+
+    // 1. Sealed structure perimeter check: zero interior floor tiles may leak to exterior flood-fill
+    let leakedTile = null;
+    for (let y = 0; y < floor.height && !leakedTile; y++) {
+      for (let x = 0; x < floor.width; x++) {
+        if (isInteriorFloorTile(floor.tiles[y][x]) && exterior.has(`${x},${y}`)) {
+          leakedTile = { tx: x, ty: y };
+          break;
+        }
+      }
+    }
+    if (leakedTile) {
+      violations.push(
+        `Floor ${floor.code} perimeter wall breach detected at (${leakedTile.tx},${leakedTile.ty}): interior floor leaks outside structure walls.`
+      );
+    }
+
+    // 1b. Every staircase must sit behind exactly 1 door with solid walls on the other 3 sides
+    for (const st of floor.stairs) {
+      let doorSides = 0;
+      let wallSides = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nt = floor.tiles[st.ty + dy]?.[st.tx + dx];
+        if (nt === 'door_closed' || nt === 'door_open') doorSides++;
+        else if (nt === 'wall') wallSides++;
+      }
+      if (doorSides !== 1 || wallSides !== 3) {
+        violations.push(
+          `Floor ${floor.code} stair (${st.tx},${st.ty}) must be enclosed by 3 walls and 1 door (got ${wallSides} walls, ${doorSides} doors).`
+        );
+      }
+    }
+
+    let hidingSpotCount = 0;
+
+    for (const item of floor.interactables) {
+      const tile = floor.tiles[item.ty]?.[item.tx];
+      const key = `${item.tx},${item.ty}`;
+      if (!isInteriorFloorTile(tile) || exterior.has(key)) {
+        violations.push(
+          `Floor ${floor.code} interactable "${item.label}" (${item.kind}) at (${item.tx},${item.ty}) is on non-interior or unenclosed tile "${String(tile)}".`
+        );
+      }
+      if (occupiedInteractables.has(key)) {
+        violations.push(
+          `Floor ${floor.code} has overlapping interactables at (${item.tx},${item.ty}).`
+        );
+      }
+      occupiedInteractables.add(key);
+
+      if (stairCoords.has(key)) {
+        violations.push(
+          `Floor ${floor.code} interactable "${item.label}" overlaps a staircase at (${item.tx},${item.ty}).`
+        );
+      }
+      if (blockingProps.has(key)) {
+        violations.push(
+          `Floor ${floor.code} interactable "${item.label}" overlaps a blocking prop at (${item.tx},${item.ty}).`
+        );
+      }
+      if (occupiedProps.has(key)) {
+        violations.push(
+          `Floor ${floor.code} interactable "${item.label}" overlaps a world prop at (${item.tx},${item.ty}).`
+        );
+      }
+
+      if (
+        item.kind === 'hiding_cabinet' ||
+        item.kind === 'hiding_desk' ||
+        item.kind === 'hiding_curtain'
+      ) {
+        hidingSpotCount++;
+      }
+      if (item.kind === 'hiding_curtain') {
+        const besideWall = [
+          floor.tiles[item.ty - 1]?.[item.tx],
+          floor.tiles[item.ty + 1]?.[item.tx],
+          floor.tiles[item.ty]?.[item.tx - 1],
+          floor.tiles[item.ty]?.[item.tx + 1],
+        ].includes('wall');
+        if (!besideWall) {
+          violations.push(
+            `Floor ${floor.code} curtain "${item.label}" must sit against a wall.`
+          );
+        }
+      }
+      if (item.kind === 'vent_grate') {
+        const destTile = floor.tiles[item.targetTy]?.[item.targetTx];
+        const destKey = `${item.targetTx},${item.targetTy}`;
+        if (!isInteriorFloorTile(destTile) || exterior.has(destKey)) {
+          violations.push(
+            `Floor ${floor.code} vent grate "${item.id}" leads outside enclosed interior (${item.targetTx},${item.targetTy}).`
+          );
+        }
+      }
+      if (item.isPrimary) foundPrimary = true;
+      if (item.isSideObjective) foundSide = true;
+    }
+
+    for (const cash of floor.cashPickups) {
+      const tx = Math.floor(cash.x / TILE_SIZE);
+      const ty = Math.floor(cash.y / TILE_SIZE);
+      const tile = floor.tiles[ty]?.[tx];
+      if (!isInteriorFloorTile(tile) || exterior.has(`${tx},${ty}`)) {
+        violations.push(
+          `Floor ${floor.code} cash pickup ${cash.id} at (${tx},${ty}) is outside enclosed structure walls ("${String(tile)}").`
+        );
+      }
+    }
+
+    for (const kc of floor.keycardPickups) {
+      const tx = Math.floor(kc.x / TILE_SIZE);
+      const ty = Math.floor(kc.y / TILE_SIZE);
+      const tile = floor.tiles[ty]?.[tx];
+      if (!isInteriorFloorTile(tile) || exterior.has(`${tx},${ty}`)) {
+        violations.push(
+          `Floor ${floor.code} keycard ${kc.id} at (${tx},${ty}) is outside enclosed structure walls ("${String(tile)}").`
+        );
+      }
+    }
+
+    const vaultKeys = floor.vaultKeyPickups || [];
+    for (const vk of vaultKeys) {
+      const tx = Math.floor(vk.x / TILE_SIZE);
+      const ty = Math.floor(vk.y / TILE_SIZE);
+      const tile = floor.tiles[ty]?.[tx];
+      if (!isInteriorFloorTile(tile) || exterior.has(`${tx},${ty}`)) {
+        violations.push(
+          `Floor ${floor.code} vault key ${vk.keyId} at (${tx},${ty}) is outside enclosed structure walls ("${String(tile)}").`
+        );
+      }
+    }
+
+    if (hidingSpotCount < GAME_CONFIG.map.minHidingSpotsPerFloor) {
+      violations.push(
+        `Floor ${floor.code} has only ${hidingSpotCount} hiding spots (minimum ${GAME_CONFIG.map.minHidingSpotsPerFloor} required).`
+      );
+    }
+
+    for (const enemy of floor.enemies) {
+      for (const wp of enemy.patrolPoints) {
+        const tile = floor.tiles[wp.ty]?.[wp.tx];
+        const wpKey = `${wp.tx},${wp.ty}`;
+        if (!tile || !isTileWalkableForAI(tile) || tile === 'street' || tile === 'extraction' || exterior.has(wpKey)) {
+          violations.push(
+            `Floor ${floor.code} enemy "${enemy.name}" has unenclosed or invalid patrol waypoint (${wp.tx},${wp.ty}) on "${String(tile)}".`
+          );
+        }
+      }
+    }
+
+    for (const hz of floor.hazards) {
+      const tile = floor.tiles[hz.ty]?.[hz.tx];
+      if (hz.kind === 'camera') {
+        const adjInterior = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dy]) => {
+          const nx = hz.tx + dx;
+          const ny = hz.ty + dy;
+          return isInteriorFloorTile(floor.tiles[ny]?.[nx]) && !exterior.has(`${nx},${ny}`);
+        });
+        if (tile !== 'wall' || !adjInterior) {
+          violations.push(
+            `Floor ${floor.code} camera (${hz.id}) at (${hz.tx},${hz.ty}) must be mounted on a solid wall tile adjacent to enclosed interior ("${String(tile)}").`
+          );
+        }
+      } else if (!isInteriorFloorTile(tile) || exterior.has(`${hz.tx},${hz.ty}`)) {
+        violations.push(
+          `Floor ${floor.code} hazard ${hz.kind} (${hz.id}) at (${hz.tx},${hz.ty}) is outside enclosed structure walls ("${String(tile)}").`
+        );
+      }
+    }
+  }
+
+  const totalVaultKeys = map.floors.reduce(
+    (sum, fl) => sum + ((fl.vaultKeyPickups && fl.vaultKeyPickups.length) || 0),
+    0
+  );
+  if (totalVaultKeys !== 4) {
+    violations.push(`Mission must contain exactly 4 Vault Keys, found ${totalVaultKeys}.`);
+  }
+
+  if (!foundPrimary) {
+    violations.push('Mission map is missing a primary objective.');
+  }
+  if (!foundSide) {
+    violations.push('Mission map is missing a side objective.');
+  }
+
+  if (Array.isArray(map.objectivePlan)) {
+    const itemIds = new Set(
+      map.floors.flatMap((floor) => floor.interactables.map((item) => item.id))
+    );
+    const primaryStages = map.objectivePlan
+      .filter((objective) => objective.isPrimary)
+      .map((objective) => objective.stage);
+    const securityGoals = map.objectivePlan.filter(
+      (objective) => objective.group === 'optional_security' && objective.targetCount > 0
+    );
+    if (primaryStages.join(',') !== '1,2,3') {
+      violations.push('Mission objective plan must stage keys, primary target, then extraction.');
+    }
+    if (!map.objectivePlan.some((objective) => objective.id === 'optional_target')) {
+      violations.push('Mission objective plan is missing its named optional target.');
+    }
+    if (securityGoals.length < 2 || securityGoals.length > 3) {
+      violations.push(
+        `Mission objective plan must contain 2-3 supported location/security goals, found ${securityGoals.length}.`
+      );
+    }
+    for (const objective of map.objectivePlan) {
+      for (const targetId of objective.targetIds || []) {
+        if (!itemIds.has(targetId)) {
+          violations.push(
+            `Objective "${objective.id}" references missing generated interactable "${targetId}".`
+          );
+        }
+      }
+    }
+  }
+
+  const extractTarget = map.extractionZone[0];
+  if (extractTarget && findPathAStar(f1.tiles, map.spawn, extractTarget, false).length === 0) {
+    violations.push('1F spawn cannot reach extraction zone.');
+  }
+
+  const mainStair1F = f1.stairs[0];
+  if (!mainStair1F) {
+    violations.push('1F is missing stairs to upper/vault floor.');
+  } else {
+    const pathToStair = findPathAStar(
+      f1.tiles,
+      map.spawn,
+      { tx: mainStair1F.tx, ty: mainStair1F.ty },
+      true
+    );
+    if (pathToStair.length === 0) {
+      violations.push('1F spawn has no A* path to main stairwell.');
+    }
+
+    const arrival = {
+      tx: mainStair1F.targetLandingTx !== undefined ? mainStair1F.targetLandingTx : mainStair1F.targetTx,
+      ty: mainStair1F.targetLandingTy !== undefined ? mainStair1F.targetLandingTy : mainStair1F.targetTy,
+    };
+    const primaryF2 = f2.interactables.find((i) => i.isPrimary);
+    const primaryF1 = f1.interactables.find((i) => i.isPrimary);
+    const sideF2 = f2.interactables.find((i) => i.isSideObjective);
+    const sideF1 = f1.interactables.find((i) => i.isSideObjective);
+
+    if (primaryF2 && findPathAStar(f2.tiles, arrival, { tx: primaryF2.tx, ty: primaryF2.ty }, true).length === 0) {
+      violations.push('2F/B1 arrival stair has no A* path to primary objective.');
+    }
+    if (primaryF1 && findPathAStar(f1.tiles, map.spawn, { tx: primaryF1.tx, ty: primaryF1.ty }, true).length === 0) {
+      violations.push('1F spawn has no A* path to primary objective.');
+    }
+    if (sideF2 && findPathAStar(f2.tiles, arrival, { tx: sideF2.tx, ty: sideF2.ty }, true).length === 0) {
+      violations.push('2F/B1 arrival stair has no A* path to side objective.');
+    }
+    if (sideF1 && findPathAStar(f1.tiles, map.spawn, { tx: sideF1.tx, ty: sideF1.ty }, true).length === 0) {
+      violations.push('1F spawn has no A* path to side objective.');
+    }
+
+    for (const vk of f1.vaultKeyPickups || []) {
+      const tx = Math.floor(vk.x / TILE_SIZE);
+      const ty = Math.floor(vk.y / TILE_SIZE);
+      if (findPathAStar(f1.tiles, map.spawn, { tx, ty }, true).length === 0) {
+        violations.push(`1F spawn has no A* path to Vault Key ${vk.keyId}.`);
+      }
+    }
+    for (const vk of f2.vaultKeyPickups || []) {
+      const tx = Math.floor(vk.x / TILE_SIZE);
+      const ty = Math.floor(vk.y / TILE_SIZE);
+      if (findPathAStar(f2.tiles, arrival, { tx, ty }, true).length === 0) {
+        violations.push(`2F/B1 arrival stair has no A* path to Vault Key ${vk.keyId}.`);
+      }
+    }
+  }
+
+  return {
+    valid: violations.length === 0,
+    violations,
+  };
+}

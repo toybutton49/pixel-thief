@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+release/
+coverage/
+PixelThief.html
+.DS_Store
+Thumbs.db
+*.log
+*.blockmap
+.env*
+!.env.example
+.aistudio/

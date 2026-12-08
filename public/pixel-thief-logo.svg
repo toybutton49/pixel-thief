@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">Pixel Thief logo</title>
+  <desc id="desc">A masked pixel-art thief framed by a teal diamond and purple keyhole.</desc>
+  <rect width="96" height="96" rx="18" fill="#0b1220"/>
+  <path d="M48 7 89 48 48 89 7 48Z" fill="#111827" stroke="#2dd4bf" stroke-width="4"/>
+  <path d="M31 30h34v8h5v31H26V38h5Z" fill="#334155"/>
+  <path d="M36 22h24v8H36Z" fill="#a78bfa"/>
+  <path d="M31 31h34v14H31Z" fill="#111827"/>
+  <path d="M36 35h8v5h-8zm16 0h8v5h-8z" fill="#2dd4bf"/>
+  <path d="M31 48h34v8H31Z" fill="#7c3aed"/>
+  <path d="M28 56h40v13H28Z" fill="#1e293b"/>
+  <path d="M43 56h10v13H43Z" fill="#a78bfa"/>
+  <path d="M21 69h54v7H21Z" fill="#2dd4bf"/>
+  <path d="M45 60h6v17h-6Z" fill="#0b1220"/>
+</svg>

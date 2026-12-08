@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  DEFAULT_SETTINGS,
+  createInitialProgression,
+  generateProceduralEmail,
+} from '../../src/game/data/gameData.js';
+import { createMissionSnapshot, restoreMissionSnapshot } from '../../src/game/engine/checkpointSystem.js';
+import {
+  emitNoiseEvent,
+  spawnBurstParticles,
+} from '../../src/game/engine/simHelpers.js';
+import { handlePrimaryInteract } from '../../src/game/engine/simInteract.js';
+import { toggleHidingSpot } from '../../src/game/engine/simPlayer.js';
+import { HeistSimulationEngine } from '../../src/game/engine/simulation.js';
+import { generateMissionMap } from '../../src/game/world/mapGenerator.js';
+import { validateMissionMap } from '../../src/game/world/mapValidator.js';
+import {
+  isBlockingProp,
+  isFloorTileBlocked,
+} from '../../src/game/world/astar.js';
+
+test('Mission checkpoint restores the exact active floor and player state', () => {
+  const progression = createInitialProgression();
+  const engine = {
+    currentEmail: progression.emails[0],
+    map: generateMissionMap(progression.emails[0]),
+    floorIndex: 1,
+    elapsedTime: 42,
+    player: { x: 144, y: 208, hp: 31 },
+    equippedLoadout: [...progression.equippedLoadout],
+    selectedSlotIndex: 2,
+    gadgetCounts: { ...progression.gadgetStock },
+    suppressorEquipped: false,
+    notoriety: 19,
+    carriedLoot: 500,
+    looseCashPicked: 75,
+    telemetry: {},
+    intelOwned: new Set(),
+    lethalAuthorized: false,
+    seenAlertIds: new Set(),
+    decoys: [],
+    smokes: [],
+  };
+  const checkpoint = createMissionSnapshot(engine, 'manual');
+  const restored = {
+    renderer: { invalidateCache() {} },
+    setBanner() {},
+    pushHud() {},
+  };
+  assert.equal(restoreMissionSnapshot(restored, checkpoint, progression), true);
+  assert.equal(restored.floorIndex, 1);
+  assert.equal(restored.player.hp, 31);
+  assert.equal(restored.carriedLoot, 500);
+  assert.equal(restored.lastCheckpointKind, 'manual');
+});
+
+test('Floor transitions relocate safely and write a checkpoint', () => {
+  let checkpoints = 0;
+  const engine = {
+    map: { floors: [{ name: 'One' }, { name: 'Two' }] },
+    floorIndex: 0,
+    player: { x: 16, y: 16, vx: 4, vy: 4, arrestProgress: 2, beingArrestedBy: 'cop' },
+    decoys: [1],
+    smokes: [1],
+    projectiles: [1],
+    ripples: [1],
+    getCurrentFloor() {
+      return this.map.floors[this.floorIndex];
+    },
+    setBanner() {},
+    pushHud() {},
+    requestMissionCheckpoint() {
+      checkpoints += 1;
+    },
+  };
+  HeistSimulationEngine.prototype.switchFloor.call(engine, 1, 5, 7);
+  assert.equal(engine.floorIndex, 1);
+  assert.equal(engine.player.x, 176);
+  assert.equal(engine.player.y, 240);
+  assert.equal(engine.player.arrestProgress, 0);
+  assert.equal(engine.projectiles.length, 0);
+  assert.equal(checkpoints, 1);
+});
+
+test('Body concealment permanently occupies a hiding place', () => {
+  const cabinet = {
+    id: 'cabinet',
+    kind: 'hiding_cabinet',
+    tx: 1,
+    ty: 1,
+    completed: false,
+    containsBody: false,
+  };
+  const body = {
+    id: 'guard',
+    name: 'Officer Test',
+    x: 48,
+    y: 48,
+    isDown: true,
+    isConcealed: false,
+  };
+  const floor = {
+    width: 4,
+    height: 4,
+    tiles: Array.from({ length: 4 }, () => Array(4).fill('floor_wood')),
+    interactables: [cabinet],
+    enemies: [body],
+    bloodDecals: [],
+    blackoutTimer: 0,
+    doorAnims: {},
+  };
+  const player = {
+    x: 48,
+    y: 48,
+    hp: 45,
+    maxHp: 45,
+    isHiddenInCabinet: false,
+    collectedVaultKeys: [],
+    hiddenCompromised: false,
+  };
+  const engine = {
+    floorIndex: 0,
+    map: { extractionZone: [] },
+    player,
+    gadgetCounts: {},
+    settings: DEFAULT_SETTINGS,
+    getCurrentFloor: () => floor,
+    addFloatText() {},
+    setBanner() {},
+    skillMods: { enemyNoticeDistMult: 1 },
+  };
+
+  handlePrimaryInteract(engine);
+  assert.equal(body.isConcealed, true);
+  assert.equal(cabinet.containsBody, true);
+  toggleHidingSpot(engine, cabinet);
+  assert.equal(player.isHiddenInCabinet, false);
+});
+
+test('Generated props, interactables, hazards, and patrols remain non-overlapping', () => {
+  for (const tier of ['tier_1', 'tier_2', 'tier_3', 'tier_4']) {
+    const email = generateProceduralEmail(81237, 'financial', 1, tier);
+    const map = generateMissionMap(email);
+    assert.equal(validateMissionMap(map).valid, true);
+    for (const floor of map.floors) {
+      const occupied = new Set();
+      for (const prop of floor.props) occupied.add(`${prop.tx},${prop.ty}`);
+      for (const item of floor.interactables) {
+        assert.equal(occupied.has(`${item.tx},${item.ty}`), false);
+        if (item.kind === 'hiding_curtain') {
+          const besideWall = [
+            floor.tiles[item.ty - 1]?.[item.tx],
+            floor.tiles[item.ty + 1]?.[item.tx],
+            floor.tiles[item.ty]?.[item.tx - 1],
+            floor.tiles[item.ty]?.[item.tx + 1],
+          ].includes('wall');
+          assert.equal(besideWall, true);
+        }
+      }
+      for (const hazard of floor.hazards) {
+        if (hazard.kind !== 'camera') {
+          assert.equal(occupied.has(`${hazard.tx},${hazard.ty}`), false);
+        }
+      }
+    }
+  }
+});
+
+test('Furniture silhouettes are solid and cannot be walked through', () => {
+  for (const kind of ['desk', 'bookshelf', 'cabinet', 'plant', 'lamp', 'sofa']) {
+    assert.equal(isBlockingProp({ kind, blocksMovement: kind === 'cabinet' }), true);
+  }
+  const floor = {
+    props: [{ tx: 2, ty: 2, kind: 'desk' }],
+    interactables: [{ tx: 3, ty: 3, kind: 'hiding_cabinet', completed: false }],
+  };
+  assert.equal(isFloorTileBlocked(floor, 2, 2), true);
+  assert.equal(isFloorTileBlocked(floor, 3, 3), true);
+});
+
+test('Transient VFX remain bounded during repeated loud actions', () => {
+  const engine = {
+    map: { floors: [] },
+    floorIndex: 0,
+    particles: [],
+    ripples: [],
+    skillMods: { footstepNoiseMult: 1 },
+    getCurrentFloor: () => ({
+      tiles: [['floor_wood']],
+      enemies: [],
+    }),
+  };
+  for (let i = 0; i < 100; i++) {
+    emitNoiseEvent(engine, 16, 16, 'gunshot');
+  }
+  spawnBurstParticles(engine.particles, 16, 16, 400, '#fff', 100, 2);
+  assert.ok(engine.ripples.length <= 14);
+  assert.ok(engine.ripples.filter((ripple) => ripple.source === 'gunshot').length <= 2);
+  assert.ok(engine.particles.length <= 160);
+});

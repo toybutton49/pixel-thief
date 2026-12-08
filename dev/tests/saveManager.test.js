@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  DEFAULT_SETTINGS,
+  createInitialProgression,
+} from '../../src/game/data/gameData.js';
+
+class MemoryStorage {
+  constructor() {
+    this.values = new Map();
+    this.failWrites = false;
+  }
+
+  getItem(key) {
+    return this.values.get(key) || null;
+  }
+
+  setItem(key, value) {
+    if (this.failWrites) throw new Error('Quota exceeded');
+    this.values.set(key, value);
+  }
+
+  removeItem(key) {
+    this.values.delete(key);
+  }
+}
+
+test('Career slots persist, overwrite, reload, and reject corrupt data', async () => {
+  const storage = new MemoryStorage();
+  globalThis.window = { localStorage: storage };
+  const saves = await import('../../src/game/data/saveManager.js?career-test=1');
+  const progression = createInitialProgression();
+
+  const first = saves.saveToSlot(1, 'First Career', progression, DEFAULT_SETTINGS);
+  assert.equal(saves.getLastSaveStatus().ok, true);
+  assert.equal(saves.loadFromSlot(1).slot_name, 'First Career');
+
+  const updated = { ...progression, cash: 999 };
+  saves.saveToSlot(1, 'Updated Career', updated, DEFAULT_SETTINGS);
+  assert.equal(saves.loadFromSlot(1).progression.cash, 999);
+
+  const reloaded = await import('../../src/game/data/saveManager.js?career-test=2');
+  assert.equal(reloaded.loadFromSlot(1).slot_name, 'Updated Career');
+  assert.equal(reloaded.parseSaveFile('{bad json').ok, false);
+
+  storage.values.set(
+    'pixel_thief_robintown_save_slots_v1',
+    JSON.stringify({ 1: { format: 'corrupt', progression: null } })
+  );
+  const corrupted = await import('../../src/game/data/saveManager.js?career-test=3');
+  assert.equal(corrupted.listSaveSlots()[0].occupied, false);
+
+  storage.failWrites = true;
+  saves.saveToSlot(2, 'Quota Test', progression, DEFAULT_SETTINGS);
+  assert.equal(saves.getLastSaveStatus().ok, false);
+  const statusMessage = saves.getLastSaveStatus().message.toLowerCase();
+  assert.equal(
+    statusMessage.includes('export') ||
+      statusMessage.includes('storage') ||
+      statusMessage.includes('full'),
+    true
+  );
+  assert.equal(saves.listSaveSlots()[1].occupied, true);
+  delete globalThis.window;
+  assert.equal(first.slot_index, 1);
+});
+
+test('Mission checkpoints round-trip and discard malformed storage', async () => {
+  const storage = new MemoryStorage();
+  globalThis.window = { localStorage: storage };
+  const saves = await import('../../src/game/data/saveManager.js?checkpoint-test=1');
+  const checkpoint = {
+    format: 'pixel_thief_save_v1',
+    savedAt: new Date().toISOString(),
+    saveKind: 'manual',
+    email: { id: 'job' },
+    map: { floors: [{ index: 0 }] },
+    floorIndex: 0,
+    player: { x: 16, y: 16 },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      controlPrompts: 'gamepad',
+      interactionAssist: false,
+    },
+  };
+
+  saves.saveMissionCheckpoint(checkpoint);
+  assert.equal(saves.loadMissionCheckpoint().saveKind, 'manual');
+  assert.equal(saves.loadMissionCheckpoint().settings.controlPrompts, 'gamepad');
+  storage.values.set('pixel_thief_robintown_checkpoint_v1', '{bad');
+  assert.equal(saves.loadMissionCheckpoint(), null);
+  delete globalThis.window;
+});
+
+test('Denied browser storage does not block save module initialization', async () => {
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    get() {
+      throw new Error('Storage policy denied');
+    },
+  });
+  const saves = await import('../../src/game/data/saveManager.js?denied-storage-test=1');
+  assert.equal(saves.listSaveSlots().every((slot) => !slot.occupied), true);
+  assert.equal(saves.getLastSaveStatus().ok, false);
+  delete globalThis.window;
+});
+
+test('Desktop save bridge is preferred over browser storage', async () => {
+  const desktop = new MemoryStorage();
+  const browser = new MemoryStorage();
+  globalThis.window = {
+    pixelThiefDesktopStorage: desktop,
+    localStorage: browser,
+  };
+  const saves = await import('../../src/game/data/saveManager.js?desktop-storage-test=1');
+  saves.saveToSlot(1, 'Desktop Career', createInitialProgression(), DEFAULT_SETTINGS);
+  assert.ok(desktop.getItem('pixel_thief_robintown_save_slots_v1'));
+  assert.equal(browser.getItem('pixel_thief_robintown_save_slots_v1'), null);
+  assert.equal(saves.getLastSaveStatus().persistent, true);
+  delete globalThis.window;
+});
