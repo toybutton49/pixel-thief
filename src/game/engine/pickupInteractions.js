@@ -81,4 +81,3 @@ export function pickupPrompt(target) {
   if (target.kind === 'keycard') return 'Take Security Keycard';
   return `Pick Up ${target.pickup.shortName}`;
 }
-
