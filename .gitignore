@@ -1,7 +1,8 @@
 node_modules/
 build/
 dist/
-release/
+release/win-unpacked/
+release/builder-debug.yml
 coverage/
 PixelThief.html
 .DS_Store

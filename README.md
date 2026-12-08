@@ -5,7 +5,7 @@
 <h1 align="center">Pixel Thief</h1>
 
 <p align="center">
-  A top-down stealth-heist game about reading the room, owning the route, and getting out clean.
+  An offline, single-player stealth-heist game about reading the room, owning the route, and getting out clean.
 </p>
 
 <p align="center">
@@ -43,16 +43,19 @@ before returning to the getaway van.
 
 ### Windows
 
+**Download and run the `.exe` to play.**
+
 1. Open the [latest release](../../releases/latest).
-2. Download `PixelThief-*-Windows-x64.exe`.
-3. Move it to a writable folder and run it.
+2. Under **Assets**, download `PixelThief-*-Windows-x64.exe`.
+3. Move the `.exe` to a writable folder and double-click it.
 
-No installer, server, Node.js, or npm is required. The executable is currently
-unsigned, so Windows SmartScreen may warn on first launch.
+The Windows download is the complete portable game. It needs no installer,
+server, Node.js, or npm. It is currently unsigned, so Windows SmartScreen may
+warn on first launch.
 
-### Browser
+### Standalone browser build
 
-Install the development dependencies and build the standalone page:
+Developers can build the same game as a single HTML file:
 
 ```bash
 npm ci
@@ -95,12 +98,14 @@ styles, logo, and game art and does not need a server.
 | G | Whistle |
 | T | Slow Time |
 | 1-4 | Select toolbelt slot |
+| Tab | Toggle debug overlays |
 | N | Mission map |
 | J | Objectives |
 | M | Mute |
 | Esc | Pause |
 
-Every action is remappable in Settings.
+The listed keys and mouse buttons are the default bindings. Every action is
+remappable in Settings.
 
 </details>
 
@@ -114,18 +119,23 @@ Every action is remappable in Settings.
 - **Y:** reload
 - **LB:** holster
 - **RB:** gadget
-- **RS / RT:** run / Slow Time
+- **RT:** Slow Time
+- **LS:** run
+- **RS:** whistle
 - **View:** mission map
 - **Menu:** pause
-- **D-pad:** cycle tools and objectives
+- **D-pad Up:** objectives
+- **D-pad Left / Right:** cycle toolbelt slots
 
-Button bindings and HUD prompts can be changed in Settings.
+The listed buttons are the default bindings. Button bindings and HUD prompts
+can be changed in Settings.
 
 </details>
 
 ## Development
 
-Requires Node.js 22.12+ and npm.
+The source build requires Node.js 22.12+ and npm. Players using the downloaded
+`.exe` do not need either one.
 
 ```bash
 npm ci
@@ -182,9 +192,9 @@ The Safehouse shows the Windows save-folder path and can open it for you.
 
 ## Publishing a Downloadable Build
 
-Generated `dist/`, `release/`, and `PixelThief.html` files are not committed to
-GitHub. The packaged game must be attached to a GitHub Release before other
-people can download it from the repository.
+The downloadable executable is published as a GitHub Release asset rather than
+run from the source tree. Build outputs such as `dist/` and `PixelThief.html`
+are generated locally when needed.
 
 For a public Windows release, update the version in `package.json`, create a
 matching tag, and push the tag:
@@ -195,10 +205,10 @@ git push origin v0.0.2
 ```
 
 The [Windows release workflow](.github/workflows/release-windows.yml) runs on
-`v*` tags. It tests and packages the game, creates the matching GitHub Release,
-and uploads `PixelThief-*-Windows-x64.exe` as a release asset. A manual workflow
-run only keeps the executable as a temporary Actions artifact; it does not
-publish the public download.
+`v*` tags. It tests the game, builds the portable `.exe`, creates the matching
+GitHub Release, and uploads `PixelThief-*-Windows-x64.exe` as its download
+asset. A manual workflow run stores a temporary Actions artifact instead of
+publishing the public download.
 
 ## Contributing
 
