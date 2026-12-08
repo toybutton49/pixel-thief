@@ -1,7 +1,13 @@
-# Pixel Thief
+<p align="center">
+  <img src="public/pixel-thief-logo.png" width="300" alt="Pixel Thief logo">
+</p>
 
-An offline, single-player stealth-heist game. Each contract generates a new
-layout, patrol plan, and security setup.
+<h1 align="center">Pixel Thief</h1>
+
+<p align="center">
+  An offline, single-player stealth-heist game. Each contract generates a new
+  layout, patrol plan, and security setup.
+</p>
 
 ## Run from source
 
