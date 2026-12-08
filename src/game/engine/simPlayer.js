@@ -5,7 +5,7 @@ import {
   isHidingSpotKind,
 } from '../mechanics/rules.js';
 import {
-  isFloorTileBlocked,
+  isPointBlockedByAsset,
   isTileOpaque,
   isTileWalkableForPlayer,
 } from '../world/astar.js';
@@ -61,8 +61,10 @@ export function createInitialPlayer(spawnX, spawnY, maxHp, pistolAmmoInMag, pist
     scaleY: 1,
     hasKeycard: false,
     collectedVaultKeys: [],
+    vaultRevealed: false,
     carryingBodyId: null,
     stairCooldown: 0,
+    stairTransitionLatch: false,
     arrestProgress: 0,
     beingArrestedBy: null,
   };
@@ -82,7 +84,7 @@ function isPositionWalkable(floor, x, y) {
     if (ty < 0 || ty >= floor.height || tx < 0 || tx >= floor.width) return false;
     const tile = floor.tiles[ty][tx];
     if (!isTileWalkableForPlayer(tile)) return false;
-    if (isFloorTileBlocked(floor, tx, ty)) return false;
+    if (isPointBlockedByAsset(floor, cx, cy, 0)) return false;
   }
   return true;
 }
@@ -218,6 +220,16 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
   }
 
   p.stairCooldown = Math.max(0, (p.stairCooldown || 0) - dt);
+  if (
+    p.stairTransitionLatch &&
+    floor.stairs.every((stair) => {
+      const stairX = stair.tx * TILE_SIZE + TILE_SIZE / 2;
+      const stairY = stair.ty * TILE_SIZE + TILE_SIZE / 2;
+      return Math.hypot(stairX - p.x, stairY - p.y) > 30;
+    })
+  ) {
+    p.stairTransitionLatch = false;
+  }
 
   updateFloorDoorAnimations(floor, p, dt, (opening, x, y) => {
     if (Math.hypot(x - p.x, y - p.y) <= TILE_SIZE * 7) {
@@ -250,7 +262,8 @@ function hasClearApproach(tiles, from, target) {
 export function findNearbyInteractable(floor, player, maxDistance = 42) {
   let best = null;
   let bestDist = maxDistance;
-  for (const item of floor.interactables) {
+  const interactiveProps = (floor.props || []).filter((prop) => isHidingSpotKind(prop.kind));
+  for (const item of [...floor.interactables, ...interactiveProps]) {
     const isHide = isHidingSpotKind(item.kind);
     if (item.completed && !isHide) continue;
     if (item.kind === 'locked_door') continue;

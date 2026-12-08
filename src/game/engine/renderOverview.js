@@ -1,4 +1,6 @@
 import { TILE_SIZE } from '../data/gameData.js';
+import { isWallTile } from '../data/tileMaterials.js';
+import { isTileExplored } from './fogOfWar.js';
 
 export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
   if (!hooks.getOverviewMapOpen?.()) return;
@@ -24,12 +26,17 @@ export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
   for (let ty = 0; ty < floor.height; ty++) {
     for (let tx = 0; tx < floor.width; tx++) {
       const tile = floor.tiles[ty][tx];
-      if (tile === 'void') ctx.fillStyle = '#0B1220';
-      else if (tile === 'wall') ctx.fillStyle = '#334155';
+      if (!isTileExplored(floor, tx, ty)) ctx.fillStyle = '#02060E';
+      else if (tile === 'void') ctx.fillStyle = '#0B1220';
+      else if (tile === 'wall_brick') ctx.fillStyle = '#5B3322';
+      else if (isWallTile(tile)) ctx.fillStyle = '#475569';
       else if (tile === 'door_locked') ctx.fillStyle = '#A78BFA';
       else if (tile === 'door_closed' || tile === 'door_open') ctx.fillStyle = '#2DD4BF';
       else if (tile === 'stairs_up' || tile === 'stairs_down') ctx.fillStyle = '#38BDF8';
       else if (tile === 'shadow_cover') ctx.fillStyle = '#1E3A5F';
+      else if (tile === 'floor_wood') ctx.fillStyle = '#8B5A3C';
+      else if (tile === 'floor_tile') ctx.fillStyle = '#94A3B8';
+      else if (tile === 'floor_carpet') ctx.fillStyle = '#6D2846';
       else ctx.fillStyle = '#475569';
       ctx.fillRect(x + tx * scale, y + ty * scale, scale - 1, scale - 1);
     }
@@ -37,6 +44,8 @@ export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
 
   for (const item of floor.interactables) {
     if (item.completed || (!item.isPrimary && !item.isSideObjective)) continue;
+    if (!isTileExplored(floor, item.tx, item.ty)) continue;
+    if (item.isPrimary && !hooks.isPrimaryVaultRevealed?.()) continue;
     ctx.fillStyle = item.isPrimary ? '#FBBF24' : '#38BDF8';
     ctx.fillRect(
       x + item.tx * scale + 1,

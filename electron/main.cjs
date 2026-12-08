@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, nativeImage, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -80,7 +80,7 @@ function registerStorageBridge() {
 }
 
 function optionalWindowIcon() {
-  const iconPath = path.join(app.getAppPath(), 'public', 'pixel-thief-logo.jpg');
+  const iconPath = path.join(app.getAppPath(), 'public', 'pixel-thief-logo.png');
   if (!fs.existsSync(iconPath)) return undefined;
   const image = nativeImage.createFromPath(iconPath);
   return image.isEmpty() ? undefined : image;
@@ -111,9 +111,19 @@ function createWindow() {
   window.removeMenu();
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
+    if (!isMainFrame) return;
+    window.show();
+    dialog.showErrorBox(
+      'Pixel Thief could not start',
+      `The game window failed to load (${code}: ${description}).`
+    );
+  });
   window.once('ready-to-show', () => window.show());
   window.loadFile(path.join(app.getAppPath(), 'dist', 'PixelThief.html'));
 }
+
+app.disableHardwareAcceleration();
 
 app.whenReady().then(() => {
   registerStorageBridge();

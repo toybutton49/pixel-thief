@@ -1,7 +1,10 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { getAssetRule } from '../data/assetRules.js';
 import { TILE_SIZE } from '../data/gameData.js';
+import { isHidingSpotKind } from '../mechanics/rules.js';
 import { findPathAStar, isTileWalkableForAI } from './astar.js';
 import { isInteriorFloorTile } from './floorBuilder.js';
+import { isWallTile } from '../data/tileMaterials.js';
 
 /**
  * Pure Procedural Mission Map Rule & Structural Containment Validator.
@@ -12,7 +15,7 @@ import { isInteriorFloorTile } from './floorBuilder.js';
 
 function isPerimeterBarrier(tile) {
   return (
-    tile === 'wall' ||
+    isWallTile(tile) ||
     tile === 'door_open' ||
     tile === 'door_closed' ||
     tile === 'door_locked'
@@ -92,12 +95,33 @@ export function validateMissionMap(map) {
       floor.props.filter((p) => p.blocksMovement).map((p) => `${p.tx},${p.ty}`)
     );
     const occupiedProps = new Set(floor.props.map((p) => `${p.tx},${p.ty}`));
+    const propsById = new Map(floor.props.map((p) => [p.id, p]));
     for (const prop of floor.props) {
+      const rule = getAssetRule(prop.kind);
+      const expectedBlocking = prop.exterior ? false : rule.blocksMovement;
+      if (prop.blocksMovement !== expectedBlocking || prop.breakable !== rule.breakable) {
+        violations.push(
+          `Floor ${floor.code} prop "${prop.kind}" at (${prop.tx},${prop.ty}) does not match its normalized asset rules.`
+        );
+      }
       if (prop.exterior) {
         if (floor.tiles[prop.ty]?.[prop.tx] !== 'sidewalk') {
           violations.push(
             `Floor ${floor.code} exterior ${prop.kind} at (${prop.tx},${prop.ty}) must be placed on the sidewalk, not the road.`
           );
+        }
+        if (rule.placement === 'wall_adjacent' && !prop.exterior) {
+          const besideWall = [
+            floor.tiles[prop.ty - 1]?.[prop.tx],
+            floor.tiles[prop.ty + 1]?.[prop.tx],
+            floor.tiles[prop.ty]?.[prop.tx - 1],
+            floor.tiles[prop.ty]?.[prop.tx + 1],
+          ].some(isWallTile);
+          if (!besideWall) {
+            violations.push(
+              `Floor ${floor.code} prop "${prop.kind}" must be placed against a wall.`
+            );
+          }
         }
       }
     }
@@ -125,7 +149,7 @@ export function validateMissionMap(map) {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nt = floor.tiles[st.ty + dy]?.[st.tx + dx];
         if (nt === 'door_closed' || nt === 'door_open') doorSides++;
-        else if (nt === 'wall') wallSides++;
+        else if (isWallTile(nt)) wallSides++;
       }
       if (doorSides !== 1 || wallSides !== 3) {
         violations.push(
@@ -139,9 +163,34 @@ export function validateMissionMap(map) {
     for (const item of floor.interactables) {
       const tile = floor.tiles[item.ty]?.[item.tx];
       const key = `${item.tx},${item.ty}`;
-      if (!isInteriorFloorTile(tile) || exterior.has(key)) {
+      const assetRule = getAssetRule(item.kind);
+      const isWallMounted = assetRule.placement === 'wall';
+      const attachedProp = item.attachedToPropId ? propsById.get(item.attachedToPropId) : null;
+      const mountHasApproach = isWallMounted && [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) =>
+        isInteriorFloorTile(floor.tiles[item.ty + dy]?.[item.tx + dx]) &&
+        !exterior.has(`${item.tx + dx},${item.ty + dy}`)
+      );
+      if (
+        (isWallMounted && (!isWallTile(tile) || !mountHasApproach)) ||
+        (!isWallMounted && (!isInteriorFloorTile(tile) || exterior.has(key)))
+      ) {
         violations.push(
-          `Floor ${floor.code} interactable "${item.label}" (${item.kind}) at (${item.tx},${item.ty}) is on non-interior or unenclosed tile "${String(tile)}".`
+          `Floor ${floor.code} interactable "${item.label}" (${item.kind}) at (${item.tx},${item.ty}) is on a non-interior or invalid "${assetRule.placement}" placement tile "${String(tile)}".`
+        );
+      }
+      if (assetRule.placement === 'desk' && !attachedProp) {
+        violations.push(
+          `Floor ${floor.code} ${item.kind} must be attached to a desk prop.`
+        );
+      }
+      if (attachedProp && attachedProp.kind !== 'desk') {
+        violations.push(
+          `Floor ${floor.code} ${item.kind} is attached to non-desk asset "${attachedProp.kind}".`
         );
       }
       if (occupiedInteractables.has(key)) {
@@ -156,22 +205,18 @@ export function validateMissionMap(map) {
           `Floor ${floor.code} interactable "${item.label}" overlaps a staircase at (${item.tx},${item.ty}).`
         );
       }
-      if (blockingProps.has(key)) {
+      if (blockingProps.has(key) && !attachedProp) {
         violations.push(
           `Floor ${floor.code} interactable "${item.label}" overlaps a blocking prop at (${item.tx},${item.ty}).`
         );
       }
-      if (occupiedProps.has(key)) {
+      if (occupiedProps.has(key) && (!attachedProp || attachedProp.tx !== item.tx || attachedProp.ty !== item.ty)) {
         violations.push(
           `Floor ${floor.code} interactable "${item.label}" overlaps a world prop at (${item.tx},${item.ty}).`
         );
       }
 
-      if (
-        item.kind === 'hiding_cabinet' ||
-        item.kind === 'hiding_desk' ||
-        item.kind === 'hiding_curtain'
-      ) {
+      if (isHidingSpotKind(item.kind)) {
         hidingSpotCount++;
       }
       if (item.kind === 'hiding_curtain') {
@@ -180,7 +225,7 @@ export function validateMissionMap(map) {
           floor.tiles[item.ty + 1]?.[item.tx],
           floor.tiles[item.ty]?.[item.tx - 1],
           floor.tiles[item.ty]?.[item.tx + 1],
-        ].includes('wall');
+        ].some(isWallTile);
         if (!besideWall) {
           violations.push(
             `Floor ${floor.code} curtain "${item.label}" must sit against a wall.`
@@ -265,7 +310,7 @@ export function validateMissionMap(map) {
           const ny = hz.ty + dy;
           return isInteriorFloorTile(floor.tiles[ny]?.[nx]) && !exterior.has(`${nx},${ny}`);
         });
-        if (tile !== 'wall' || !adjInterior) {
+        if (!isWallTile(tile) || !adjInterior) {
           violations.push(
             `Floor ${floor.code} camera (${hz.id}) at (${hz.tx},${hz.ty}) must be mounted on a solid wall tile adjacent to enclosed interior ("${String(tile)}").`
           );

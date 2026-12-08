@@ -7,11 +7,10 @@ const STATIC_PROP_ART = {
   plant: '/assets/pixel/props/plant.svg',
   sofa: '/assets/pixel/props/sofa.svg',
   crate_stack: '/assets/pixel/props/crate_stack.svg',
+  cabinet: '/assets/pixel/props/cabinet.svg',
 };
 
 const STATIC_INTERACTABLE_ART = {
-  hiding_cabinet: '/assets/pixel/props/cabinet.svg',
-  hiding_desk: '/assets/pixel/props/desk.svg',
   hiding_curtain: '/assets/pixel/props/curtain.svg',
 };
 
@@ -41,6 +40,8 @@ export function applyEmbeddedStaticArt(bank, onReady) {
   for (const [kind, url] of Object.entries(STATIC_PROP_ART)) {
     paintAsset(url, (canvas) => {
       bank.envProps[kind] = canvas;
+      if (kind === 'desk') bank.props.hiding_desk = canvas;
+      if (kind === 'cabinet') bank.props.hiding_cabinet = canvas;
       onReady?.();
     });
   }

@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import {
+  calculateMissionMadmanScore,
   calculateNoiseRadiusPx,
   canHearNoise,
   evaluateNotorietyTier,
@@ -47,11 +48,20 @@ export function createSubsystemHooks(engine) {
     getSkillMods: () => engine.skillMods,
     getMadmanMods: () => engine.madmanMods,
     getNotorietyTier: () => evaluateNotorietyTier(engine.notoriety).tier,
+    getNotoriety: () => engine.notoriety,
+    getDetectionSeverity: () =>
+      Math.max(engine.notoriety, 100 - calculateMissionMadmanScore(engine.telemetry)),
+    hasPlayerBeenSpotted: () =>
+      engine.telemetry.suspiciousAlerts > 0 ||
+      engine.telemetry.combatAlerts > 0 ||
+      engine.telemetry.witnessReports > 0 ||
+      engine.telemetry.alarmsTriggered > 0,
     getDebugFlags: () => engine.debugFlags,
     getIntelOwned: () => engine.intelOwned,
     getSettings: () => engine.settings,
     getInputScheme: () => engine.inputScheme,
     getPrimaryInteraction: () => resolvePrimaryInteraction(engine),
+    isPrimaryVaultRevealed: () => engine.isPrimaryVaultRevealed(),
     getOverviewMapOpen: () => engine.overviewMapOpen,
     getTelemetry: () => engine.telemetry,
     getDecoys: () => engine.decoys,

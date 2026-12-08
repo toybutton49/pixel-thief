@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { getAssetRule } from '../data/assetRules.js';
 import { isPointInVisionCone } from './stealthRules.js';
 
 /**
@@ -8,23 +9,18 @@ import { isPointInVisionCone } from './stealthRules.js';
  * - Compromised cover check if an officer directly witnesses the player slipping inside
  */
 export function isHidingSpotKind(kind) {
-  return kind === 'hiding_cabinet' || kind === 'hiding_desk' || kind === 'hiding_curtain';
+  return getAssetRule(kind).canHide;
 }
 
 function getHidingSpotName(kind) {
-  if (kind === 'hiding_desk') return 'Desk';
-  if (kind === 'hiding_curtain') return 'Curtain Alcove';
-  return 'Wardrobe';
+  return getAssetRule(kind).hideName || 'Cover';
 }
 
 export function getHidingSpotPrompt(kind, isInside) {
-  const name = getHidingSpotName(kind);
-  if (isInside) {
-    return `Step Out of ${name}`;
-  }
-  if (kind === 'hiding_desk') return 'Duck Under Desk';
-  if (kind === 'hiding_curtain') return 'Slip Behind Curtain';
-  return 'Hide in Wardrobe';
+  const rule = getAssetRule(kind);
+  return isInside
+    ? rule.exitPrompt || `Step Out of ${getHidingSpotName(kind)}`
+    : rule.enterPrompt || `Hide in ${getHidingSpotName(kind)}`;
 }
 
 export function findWitnessToHidingEntry(enemies, playerPos, tiles, inBlackout, enemyNoticeDistMult = 1) {

@@ -10,12 +10,10 @@ import {
   findNearbyMovableBody,
 } from './bodyInteractions.js';
 import { isPlayerAtExtractionVan } from './missionCinematics.js';
-import { findNearbyPickup, pickupPrompt } from './pickupInteractions.js';
+import { findNearbyManualPickup, pickupPrompt } from './pickupInteractions.js';
 import {
-  findNearbyDoor,
   findNearbyInteractable,
   findNearbyLockedDoor,
-  findNearbyStair,
   getInteractionRadius,
 } from './simPlayer.js';
 
@@ -89,7 +87,11 @@ export function resolvePrimaryInteraction(engine) {
   const radius = getInteractionRadius(engine);
   const candidates = [];
   const carriedBody = findCarriedBody(floor, player);
-  const item = findNearbyInteractable(floor, player, radius);
+  const foundItem = findNearbyInteractable(floor, player, radius);
+  const item =
+    foundItem?.isPrimary && engine.isPrimaryVaultRevealed?.() === false
+      ? null
+      : foundItem;
   if (carriedBody && isHidingSpotKind(item?.kind) && !item.containsBody) {
     const position = {
       x: item.tx * TILE_SIZE + 16,
@@ -109,21 +111,6 @@ export function resolvePrimaryInteraction(engine) {
       carriedBody,
       0,
       player
-    ));
-  }
-
-  const regularDoor = findNearbyDoor(floor, player, radius);
-  if (regularDoor) {
-    const position = {
-      x: regularDoor.tx * TILE_SIZE + 16,
-      y: regularDoor.ty * TILE_SIZE + 16,
-    };
-    candidates.push(interaction(
-      'door',
-      `[${key}] ${regularDoor.tile === 'door_open' ? 'Close Door' : 'Open Door'}`,
-      regularDoor,
-      Math.hypot(position.x - player.x, position.y - player.y),
-      position
     ));
   }
 
@@ -157,7 +144,7 @@ export function resolvePrimaryInteraction(engine) {
     ));
   }
 
-  const pickup = findNearbyPickup(floor, player, radius);
+  const pickup = findNearbyManualPickup(floor, player, radius);
   if (pickup) {
     candidates.push(interaction(
       'pickup',
@@ -165,21 +152,6 @@ export function resolvePrimaryInteraction(engine) {
       pickup,
       Math.hypot(pickup.x - player.x, pickup.y - player.y),
       pickup
-    ));
-  }
-
-  const stair = findNearbyStair(floor, player, radius);
-  if (stair) {
-    const position = {
-      x: stair.tx * TILE_SIZE + 16,
-      y: stair.ty * TILE_SIZE + 16,
-    };
-    candidates.push(interaction(
-      'stair',
-      `[${key}] Use ${stair.label || 'Stairs'}`,
-      stair,
-      Math.hypot(position.x - player.x, position.y - player.y),
-      position
     ));
   }
 

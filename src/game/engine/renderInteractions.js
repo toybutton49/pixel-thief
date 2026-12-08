@@ -23,7 +23,13 @@ export function drawInteractionMarkers(ctx, floor, hooks, elapsed) {
   const maximum = settings.interactionAssist === false ? 42 : 54;
   const primary = hooks.getPrimaryInteraction();
   const candidates = [];
-  if (primary) candidates.push({ ...primary, distance: primary.distance || 0 });
+  if (primary) {
+    candidates.push({
+      ...primary,
+      distance: primary.distance || 0,
+      primaryPrompt: true,
+    });
+  }
 
   const attackKey =
     hooks.getInputScheme() === 'gamepad'
@@ -47,15 +53,25 @@ export function drawInteractionMarkers(ctx, floor, hooks, elapsed) {
   if (!target) return;
   const pulse = 0.65 + Math.sin(elapsed * 5) * 0.2;
   ctx.save();
-  ctx.strokeStyle = `rgba(45, 212, 191, ${pulse})`;
-  ctx.lineWidth = 1.7;
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = `rgba(94, 234, 212, ${pulse})`;
+  ctx.lineWidth = 2.2;
   ctx.strokeRect(target.x - 18, target.y - 18, 36, 36);
-  const width = Math.max(42, target.label.length * 5.2);
-  ctx.fillStyle = 'rgba(9, 13, 22, 0.94)';
-  ctx.fillRect(target.x - width / 2, target.y - 34, width, 12);
-  ctx.font = 'bold 7px "Silkscreen", monospace';
+  if (target.primaryPrompt) {
+    ctx.fillStyle = '#5EEAD4';
+    ctx.fillRect(target.x - 3, target.y - 24, 6, 6);
+    ctx.restore();
+    return;
+  }
+  const width = Math.max(48, target.label.length * 6.2);
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.98)';
+  ctx.fillRect(target.x - width / 2 - 2, target.y - 38, width + 4, 17);
+  ctx.strokeStyle = '#5EEAD4';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(target.x - width / 2 - 2, target.y - 38, width + 4, 17);
+  ctx.font = 'bold 9px Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#5EEAD4';
-  ctx.fillText(target.label, target.x, target.y - 25);
+  ctx.fillText(target.label, target.x, target.y - 26);
   ctx.restore();
 }

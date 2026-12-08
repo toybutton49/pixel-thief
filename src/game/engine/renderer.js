@@ -19,6 +19,7 @@ import {
 import { drawMinimap } from './renderMinimap.js';
 import { drawMissionOverview } from './renderOverview.js';
 import { drawInteractionMarkers } from './renderInteractions.js';
+import { drawWorldFog } from './fogOfWar.js';
 
 /**
  * Top-level Canvas2D 32x32 Renderer coordinating world, entities, VFX, vignettes, and minimap.
@@ -65,7 +66,6 @@ export class HeistRenderer {
     drawBloodDecals(ctx, floor);
     drawHazards(ctx, floor, elapsed, skillMods.enemyNoticeDistMult, skillMods.plateGraceBonus > 0);
     drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, elapsed);
-    drawInteractionMarkers(ctx, floor, hooks, elapsed);
 
     const inBlackout = floor.blackoutTimer > 0;
     const visionScale =
@@ -74,7 +74,14 @@ export class HeistRenderer {
     drawVisionConesAndPaths(ctx, floor, hooks, visionScale);
     drawDecoysAndSoundWaves(ctx, hooks);
     drawYSortedActorsAndProps(ctx, sprites, floor, hooks, elapsed, inBlackout);
-    drawWorldLightingAndEffects(ctx, map, floor, elapsed, inBlackout);
+    drawWorldLightingAndEffects(
+      ctx,
+      map,
+      floor,
+      elapsed,
+      inBlackout,
+      hooks.isPrimaryVaultRevealed?.()
+    );
 
     for (const pr of hooks.getProjectiles()) {
       ctx.fillStyle = pr.color;
@@ -118,6 +125,8 @@ export class HeistRenderer {
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
+    if (mode !== 'title') drawWorldFog(ctx, floor);
+    drawInteractionMarkers(ctx, floor, hooks, elapsed);
     ctx.restore();
 
     drawScreenAtmosphere(ctx, map, view, elapsed);

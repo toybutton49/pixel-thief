@@ -1,8 +1,14 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { isWallTile } from '../data/tileMaterials.js';
 import { TILE_SIZE, XBOX_BUTTON_LABELS } from '../data/gameData.js';
 import { VAULT_KEYS } from '../data/vaultKeys.js';
-import { castVisionRay, isHidingSpotKind } from '../mechanics/rules.js';
+import { isHidingSpotKind } from '../mechanics/rules.js';
 import { drawArchitecturalPolish } from './renderAtmosphere.js';
+import {
+  buildClippedConePoints,
+  drawClippedVisionCone,
+} from './visionRendering.js';
+import { drawCenteredPixelSprite } from './spriteDrawing.js';
 
 function interactionKey(hooks) {
   const settings = hooks.getSettings();
@@ -50,10 +56,10 @@ export function drawCachedFloor(ctx, floorCache, map, floor, tileSprites) {
         const px = x * TILE_SIZE;
         const py = y * TILE_SIZE;
         ctx.drawImage(tileSprites.floor_wood || tileSprites.door_open, px, py);
-        const leftWall = floor.tiles[y]?.[x - 1] === 'wall';
-        const rightWall = floor.tiles[y]?.[x + 1] === 'wall';
-        const topWall = floor.tiles[y - 1]?.[x] === 'wall';
-        const bottomWall = floor.tiles[y + 1]?.[x] === 'wall';
+        const leftWall = isWallTile(floor.tiles[y]?.[x - 1]);
+        const rightWall = isWallTile(floor.tiles[y]?.[x + 1]);
+        const topWall = isWallTile(floor.tiles[y - 1]?.[x]);
+        const bottomWall = isWallTile(floor.tiles[y + 1]?.[x]);
         const isVerticalWall = !(leftWall && rightWall) && (topWall || bottomWall);
 
         ctx.save();
@@ -209,24 +215,19 @@ export function drawHazards(ctx, floor, elapsed, noticeMult, hasSpoofer) {
       if (hz.active) {
         const camRange = Math.round((hz.range || GAME_CONFIG.security.cameraBaseRangePx) * noticeMult);
         const halfA = GAME_CONFIG.security.cameraHalfAngleRad;
-        const conePts = [];
-        const rays = 12;
-        for (let i = 0; i <= rays; i++) {
-          const a = hz.angle - halfA + ((halfA * 2) * i) / rays;
-          conePts.push(castVisionRay(floor.tiles, { x: originX, y: originY }, a, camRange));
-        }
-        const grad = ctx.createRadialGradient(originX, originY, 4, originX, originY, Math.max(12, camRange));
-        grad.addColorStop(0, 'rgba(239, 68, 68, 0.3)');
-        grad.addColorStop(1, 'rgba(239, 68, 68, 0.04)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(originX, originY);
-        for (const pt of conePts) ctx.lineTo(pt.x, pt.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        const origin = { x: originX, y: originY };
+        const conePts = buildClippedConePoints(
+          floor.tiles,
+          origin,
+          hz.angle,
+          halfA,
+          camRange
+        );
+        drawClippedVisionCone(ctx, origin, camRange, conePts, {
+          inner: 'rgba(239, 68, 68, 0.3)',
+          outer: 'rgba(239, 68, 68, 0.04)',
+          edge: 'rgba(248, 113, 113, 0.72)',
+        });
 
         if ((hz.spotProgress || 0) > 0.05) {
           const frac = Math.min(1, hz.spotProgress);
@@ -313,6 +314,7 @@ export function drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, el
   const nearbyInteract = mode === 'playing' ? hooks.findNearbyInteractable() : null;
 
   for (const item of floor.interactables) {
+    if (item.isPrimary && !hooks.isPrimaryVaultRevealed?.()) continue;
     const isHideSpot = isHidingSpotKind(item.kind);
     if (item.completed && !isHideSpot) continue;
     if (item.kind === 'locked_door') continue;
@@ -386,12 +388,24 @@ export function drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, el
   for (const cash of floor.cashPickups) {
     if (cash.collected) continue;
     const cashSprite = sprites.cashSprites[cash.kind] || sprites.cashSprites.bill_stack;
-    ctx.drawImage(cashSprite, Math.round(cash.x - 16), Math.round(cash.y - 16));
+    drawCenteredPixelSprite(
+      ctx,
+      cashSprite,
+      cash.x,
+      cash.y,
+      GAME_CONFIG.rendering.pickupScale
+    );
   }
 
   for (const kc of floor.keycardPickups) {
     if (kc.collected) continue;
-    ctx.drawImage(sprites.keycardSprite, Math.round(kc.x - 16), Math.round(kc.y - 16));
+    drawCenteredPixelSprite(
+      ctx,
+      sprites.keycardSprite,
+      kc.x,
+      kc.y,
+      GAME_CONFIG.rendering.pickupScale
+    );
   }
 
   for (const vk of floor.vaultKeyPickups || []) {
@@ -407,6 +421,12 @@ export function drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, el
     ctx.restore();
 
     const keySprite = sprites.vaultKeySprites?.[vk.keyId] || sprites.keycardSprite;
-    ctx.drawImage(keySprite, Math.round(vk.x - 16), Math.round(vk.y - 16));
+    drawCenteredPixelSprite(
+      ctx,
+      keySprite,
+      vk.x,
+      vk.y,
+      GAME_CONFIG.rendering.pickupScale
+    );
   }
 }

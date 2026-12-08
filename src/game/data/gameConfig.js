@@ -17,10 +17,29 @@ export const GAME_CONFIG = {
     maxProjectiles: 40,
   },
 
+  rendering: {
+    pickupScale: 0.62,
+    actorScale: 0.88,
+    fogRevealRadiusTiles: 5.5,
+    fogFadeRadiusTiles: 3.5,
+    fogUpdateIntervalSec: 0.1,
+    fogExploredAlpha: 0.42,
+    fogUnexploredAlpha: 0.92,
+  },
+
+  overlays: {
+    vaultRevealDurationSec: 5.5,
+  },
+
   map: {
-    width: 30,
-    height: 22,
+    legacyWidth: 30,
+    legacyHeight: 22,
+    width: 36,
+    height: 26,
     minHidingSpotsPerFloor: 3,
+    extraPropTarget: 9,
+    roomTargetMin: 7,
+    roomTargetMax: 11,
     minVentPairsPerFloor: 1,
     maxGenerationAttempts: 16,
   },
@@ -135,7 +154,7 @@ export const GAME_CONFIG = {
     baseHp: 45,
     baseStamina: 100,
     medkitHealAmount: 25,
-    collisionRadius: 10,
+    collisionRadius: 8,
     walkSpeed: 108,
     crouchSpeed: 64,
     runSpeed: 166,
@@ -183,8 +202,9 @@ export const GAME_CONFIG = {
   },
 
   stealth: {
-    rayStepPx: 4,
+    rayStepPx: 2,
     wallStepPx: 8,
+    visionRayCount: 40,
     wallMufflePerWall: 0.76,
     wallMuffleMin: 0.32,
     closeDetectDistPx: 14,
@@ -249,6 +269,18 @@ export const GAME_CONFIG = {
     notorietyWitnessDelta: 18,
     notorietyCombatDelta: 12,
     notorietyBloodDelta: 6,
+  },
+
+  navigation: {
+    automaticPickupRadiusPx: 22,
+    automaticStairRadiusPx: 18,
+    npcFacingTurnRate: 2.4,
+    npcIdleScanRate: 0.36,
+    npcPursuitPathRefreshSec: 0.85,
+    npcPatrolPathRefreshSec: 1.35,
+    npcVelocitySmoothing: 7,
+    npcPathNodeReachPx: 6,
+    npcPathLookaheadPx: 14,
   },
 
   timing: {

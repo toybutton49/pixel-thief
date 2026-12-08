@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import {
   accentFloorForDistrict,
   baseFloorForDistrict,
@@ -7,6 +8,7 @@ import {
   setTileSafe,
 } from './floorBuilder.js';
 import { buildBspProceduralFloor } from './proceduralArchitect.js';
+import { scaleTemplateTilesAndLayout } from './templateScaler.js';
 import { buildClocktowerGallery, buildSpeakeasyClub } from './roomTemplatesExtra.js';
 import {
   buildHarborDocks,
@@ -456,15 +458,21 @@ export function buildArchetypeFloorLayout(archetypeId, tiles, isGround, district
       footprint: options.footprint || null,
     });
   }
-  if (archetypeId === 'split_corridor') return buildSplitCorridor(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'vault_ring') return buildVaultRing(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'l_wing_manor') return buildLWingManor(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'twin_atrium') return buildTwinAtrium(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'maze_archive') return buildMazeArchive(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'clocktower_gallery') return buildClocktowerGallery(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'speakeasy_club') return buildSpeakeasyClub(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'highstreet_storefront') return buildHighStreetStorefront(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'pawn_exchange') return buildPawnExchange(tiles, isGround, base, accent, rng);
-  if (archetypeId === 'harbor_docks') return buildHarborDocks(tiles, isGround, base, accent, rng);
-  return buildCourtyardWings(tiles, isGround, base, accent, rng);
+  const legacyTiles = Array.from(
+    { length: GAME_CONFIG.map.legacyHeight },
+    () => Array(GAME_CONFIG.map.legacyWidth).fill('void')
+  );
+  let layout;
+  if (archetypeId === 'split_corridor') layout = buildSplitCorridor(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'vault_ring') layout = buildVaultRing(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'l_wing_manor') layout = buildLWingManor(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'twin_atrium') layout = buildTwinAtrium(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'maze_archive') layout = buildMazeArchive(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'clocktower_gallery') layout = buildClocktowerGallery(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'speakeasy_club') layout = buildSpeakeasyClub(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'highstreet_storefront') layout = buildHighStreetStorefront(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'pawn_exchange') layout = buildPawnExchange(legacyTiles, isGround, base, accent, rng);
+  else if (archetypeId === 'harbor_docks') layout = buildHarborDocks(legacyTiles, isGround, base, accent, rng);
+  else layout = buildCourtyardWings(legacyTiles, isGround, base, accent, rng);
+  return scaleTemplateTilesAndLayout(legacyTiles, tiles, layout);
 }

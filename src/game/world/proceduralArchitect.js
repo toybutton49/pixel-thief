@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import { drawWallBox, fillTiles, isInteriorFloorTile, setTileSafe } from './floorBuilder.js';
 import { paintExteriorStreet } from './exteriorBuilder.js';
 
@@ -135,18 +136,20 @@ export function buildBspProceduralFloor({
   lockedDoorsRatio = 0.35,
   footprint = null,
 }) {
-  // 1. Choose sealed building footprint strictly inside exterior perimeter (y2 = 17 meets street)
+  const height = tiles.length;
+  const width = tiles[0]?.length || 0;
+  // 1. Choose a larger sealed footprint while retaining an exterior street apron.
   const bx1 = footprint ? footprint.x1 : randInt(rng, 2, 4);
-  const bx2 = footprint ? footprint.x2 : randInt(rng, 25, 27);
+  const bx2 = footprint ? footprint.x2 : randInt(rng, width - 7, width - 3);
   const by1 = footprint ? footprint.y1 : randInt(rng, 2, 4);
-  const by2 = 17;
+  const by2 = footprint ? footprint.y2 : height - 5;
 
   const targetRooms =
     archetypeId === 'bsp_fortress'
-      ? randInt(rng, 6, 8)
+      ? randInt(rng, GAME_CONFIG.map.roomTargetMin + 2, GAME_CONFIG.map.roomTargetMax)
       : archetypeId === 'bsp_depository'
-        ? randInt(rng, 5, 7)
-        : randInt(rng, 5, 8);
+        ? randInt(rng, GAME_CONFIG.map.roomTargetMin, GAME_CONFIG.map.roomTargetMax - 1)
+        : randInt(rng, GAME_CONFIG.map.roomTargetMin, GAME_CONFIG.map.roomTargetMax);
   const horizBias = archetypeId === 'bsp_depository' ? 0.58 : archetypeId === 'bsp_atelier' ? 0.35 : 0.48;
   const minW = archetypeId === 'bsp_fortress' ? 4 : 4;
   const minH = 3;

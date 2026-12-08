@@ -1,6 +1,6 @@
 {
   "name": "pixel-thief",
-  "description": "A single-file stealth heist game with an offline desktop wrapper.",
+  "description": "An offline stealth heist game for Windows.",
   "author": "Pixel Thief",
   "private": true,
   "version": "0.0.1",
@@ -10,10 +10,9 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && node scripts/pack-standalone.mjs",
     "electron:dir": "npm run build && electron-builder --dir --win --x64",
-    "electron:portable": "npm run build && electron-builder --win portable --x64",
+    "electron:portable": "npm run build && electron-builder --win portable --x64 && node scripts/finalize-release.mjs",
     "preview": "vite preview",
     "clean": "node scripts/clean.mjs",
-    "audit:unused": "knip",
     "lint": "node scripts/lint.mjs",
     "test": "node --test dev/tests/*.test.js"
   },
@@ -27,9 +26,7 @@
   },
   "devDependencies": {
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0",
-    "esbuild": "^0.28.0",
-    "knip": "^6.53.0"
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.pixelthief.desktop",
@@ -39,7 +36,7 @@
     "files": [
       "electron/**/*",
       "dist/PixelThief.html",
-      "public/pixel-thief-logo.svg",
+      "public/pixel-thief-logo.png",
       "public/pixel-thief-logo.jpg",
       "package.json",
       "!node_modules/**/*"
@@ -48,6 +45,8 @@
       "output": "release"
     },
     "win": {
+      "icon": "public/pixel-thief-logo.png",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
         {
           "target": "portable",

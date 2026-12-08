@@ -11,6 +11,7 @@ import {
   createPropSprites,
 } from './propSprites.js';
 import { createDistrictTiles } from './tileSprites.js';
+import { createMaterialSprites } from './materialSprites.js';
 import { applyEmbeddedStaticArt } from './staticArt.js';
 
 /**
@@ -23,20 +24,33 @@ export function getSpriteBank(onDropInLoaded) {
   if (!cachedBank) {
     const actors = createActorSprites();
     const pickups = createPickupAndVanSprites();
+    const props = createPropSprites();
+    const envProps = {
+      ...createEnvPropSprites(),
+      ...createLandmarkDecorSprites(),
+      cabinet: props.hiding_cabinet,
+    };
+    props.hiding_desk = envProps.desk;
     cachedBank = {
       tiles: {
-        suburbs: createDistrictTiles('suburbs'),
-        financial: createDistrictTiles('financial'),
-        citadel: createDistrictTiles('citadel'),
+        suburbs: {
+          ...createDistrictTiles('suburbs'),
+          ...createMaterialSprites('suburbs'),
+        },
+        financial: {
+          ...createDistrictTiles('financial'),
+          ...createMaterialSprites('financial'),
+        },
+        citadel: {
+          ...createDistrictTiles('citadel'),
+          ...createMaterialSprites('citadel'),
+        },
       },
       props: {
-        ...createPropSprites(),
+        ...props,
         ...createExtraInteractiveSprites(),
       },
-      envProps: {
-        ...createEnvPropSprites(),
-        ...createLandmarkDecorSprites(),
-      },
+      envProps,
       playerFrames: actors.playerFrames,
       enemyFrames: actors.enemyFrames,
       cashSprites: pickups.cashSprites,

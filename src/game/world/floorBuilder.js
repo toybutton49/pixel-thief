@@ -1,5 +1,8 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
+import { isInteriorFloorTile } from '../data/tileMaterials.js';
+
+export { isInteriorFloorTile } from '../data/tileMaterials.js';
 
 /**
  * Procedural RNG, floor grid carving helpers, NPC factory, and pickup builders.
@@ -21,17 +24,6 @@ export function tileCenter(tx, ty) {
     x: tx * TILE_SIZE + TILE_SIZE / 2,
     y: ty * TILE_SIZE + TILE_SIZE / 2,
   };
-}
-
-export function isInteriorFloorTile(tile) {
-  return (
-    tile === 'floor_wood' ||
-    tile === 'floor_marble' ||
-    tile === 'floor_carpet' ||
-    tile === 'floor_vault' ||
-    tile === 'shadow_cover' ||
-    tile === 'creaky_floor'
-  );
 }
 
 function createBlankTiles(width, height, fill = 'wall') {
@@ -152,6 +144,8 @@ export function createEmptyFloor(index, code, name, width, height) {
     enemies: [],
     bloodDecals: [],
     doorAnims: {},
+    exploredTiles: {},
+    visibleTiles: {},
     alarmsDisabled: false,
     blackoutTimer: 0,
   };

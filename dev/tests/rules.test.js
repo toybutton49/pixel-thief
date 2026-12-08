@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GAME_CONFIG } from '../../src/game/data/gameConfig.js';
+import { isWallTile } from '../../src/game/data/tileMaterials.js';
 import {
   BUILDING_ARCHETYPES, DEFAULT_SETTINGS, DIFFICULTY_TIER_ORDER, OBJECTIVE_MODES,
   TOWN_NAME, createInitialProgression, generateProceduralEmail, generateRandomProceduralEmail,
@@ -87,8 +88,8 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
         for (const hz of fl.hazards) {
           if (hz.kind === 'camera') {
             assert.equal(
-              fl.tiles[hz.ty]?.[hz.tx],
-              'wall',
+              isWallTile(fl.tiles[hz.ty]?.[hz.tx]),
+              true,
               `Camera ${hz.id} in ${arch.id} (${fl.code}) must be mounted strictly on a solid wall tile`
             );
             assert.equal(typeof hz.lensX, 'number');
@@ -106,7 +107,7 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
             fl.tiles[st.ty]?.[st.tx + 1],
           ];
           const doorSides = adj.filter((t) => t === 'door_closed' || t === 'door_open' || t === 'door_locked').length;
-          const wallSides = adj.filter((t) => t === 'wall').length;
+          const wallSides = adj.filter(isWallTile).length;
           assert.equal(doorSides, 1, `Stair (${st.tx},${st.ty}) in ${arch.id} (${fl.code}) must have 1 door`);
           assert.equal(wallSides, 3, `Stair (${st.tx},${st.ty}) in ${arch.id} (${fl.code}) must have 3 walls`);
           assert.equal(st.direction, expectedDirection);
@@ -220,7 +221,7 @@ test('Flood-fill containment validator strictly rejects exterior safes and outer
   // 1. Punch a breach in the north outer wall on 2F -> must fail containment immediately
   const clonedTiles = map.floors[1].tiles.map((row) => [...row]);
   for (let y = 0; y < map.floors[1].height; y++) {
-    const idx = clonedTiles[y].indexOf('wall');
+    const idx = clonedTiles[y].findIndex(isWallTile);
     if (idx !== -1 && clonedTiles[y + 1]?.[idx + 1] && clonedTiles[y + 1][idx + 1] !== 'void') {
       clonedTiles[y][idx + 1] = 'floor_wood';
       break;

@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { isWallTile } from '../data/tileMaterials.js';
 import { TILE_SIZE } from '../data/gameData.js';
 import { isInteriorFloorTile, tileCenter } from './floorBuilder.js';
 import { computeExteriorFloodFill } from './mapValidator.js';
@@ -42,7 +43,7 @@ function findWallCameraMount(floor, anchorTx, anchorTy, usedWallKeys, exterior, 
 
   for (let y = 1; y < floor.height - 1; y++) {
     for (let x = 1; x < floor.width - 1; x++) {
-      if (floor.tiles[y][x] !== 'wall') continue;
+      if (!isWallTile(floor.tiles[y][x])) continue;
       const key = `${x},${y}`;
       if (usedWallKeys.has(key)) continue;
 

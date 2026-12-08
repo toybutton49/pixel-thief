@@ -198,21 +198,6 @@ export function createPropSprites() {
     ctx.fillRect(7, 6, 3, 2);
   });
 
-  const hidingDesk = makeSprite((ctx) => {
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.fillRect(2, 25, 28, 3);
-    ctx.fillStyle = '#2B1002';
-    ctx.fillRect(1, 5, 30, 21);
-    ctx.fillStyle = '#92400E';
-    ctx.fillRect(3, 7, 26, 15);
-    ctx.fillStyle = '#B45309';
-    ctx.fillRect(3, 7, 26, 2);
-    ctx.fillStyle = '#0F172A';
-    ctx.fillRect(10, 14, 12, 10);
-    ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(13, 10, 6, 2);
-  });
-
   const hidingCurtain = makeSprite((ctx) => {
     ctx.fillStyle = '#854D0E';
     ctx.fillRect(2, 2, 28, 4);
@@ -241,7 +226,6 @@ export function createPropSprites() {
     alarm_box: alarmPanel,
     cctv_terminal: cctvTerminal,
     hiding_cabinet: hidingCabinet,
-    hiding_desk: hidingDesk,
     hiding_curtain: hidingCurtain,
     locked_door: safe,
   };

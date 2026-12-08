@@ -47,8 +47,8 @@ function cloneLayout(layout) {
 }
 
 function mirrorInteriorRows(tiles) {
-  // Rows 0..17 contain the building interior + roof + facade wall; rows 18..21 hold street & van.
-  for (let y = 0; y <= 17; y++) {
+  const lastBuildingRow = tiles.length - 5;
+  for (let y = 0; y <= lastBuildingRow; y++) {
     const row = tiles[y];
     for (let x = 0; x < Math.floor(MAP_W / 2); x++) {
       const opp = mirrorX(x);

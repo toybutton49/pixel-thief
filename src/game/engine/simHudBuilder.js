@@ -88,6 +88,11 @@ export function buildHudSnapshot(engine) {
   const vaultKeysCollected = vaultKeys.filter((k) => k.collected).length;
 
   const objectives = map ? evaluateMissionObjectives(engine) : [];
+  const primaryTargetFloor = engine.isPrimaryVaultRevealed?.()
+    ? map?.floors.find((candidate) =>
+        candidate.interactables.some((item) => item.isPrimary)
+      )
+    : null;
 
   return {
     mode: engine.mode,
@@ -129,6 +134,11 @@ export function buildHudSnapshot(engine) {
     looseCashPicked: engine.looseCashPicked,
     floorCode: floor ? floor.code : '1F',
     floorName: floor ? floor.name : '',
+    floorIndex: engine.floorIndex,
+    floorCount: map ? map.floors.length : 0,
+    primaryTargetFloorCode: primaryTargetFloor ? primaryTargetFloor.code : '',
+    primaryTargetKind: map?.primaryKind ? map.primaryKind.replaceAll('_', ' ') : '',
+    vaultRevealToast: engine.vaultRevealNoticeTimer > 0,
     archetypeLabel: map ? map.archetypeLabel : '',
     difficultyTierLabel: map ? map.difficultyTierLabel || 'Street Job' : '',
     difficultyShortLabel: map ? map.difficultyShortLabel || 'T1' : '',

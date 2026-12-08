@@ -6,6 +6,7 @@ import {
   TILE_SIZE,
   createInitialEmails,
 } from '../data/gameData.js';
+import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   evaluateMadmanProfile,
   evaluateSkillModifiers,
@@ -19,6 +20,9 @@ import {
   restoreMissionSnapshot,
 } from './checkpointSystem.js';
 import { updateHazardsSystem } from './hazardSystem.js';
+import { updateAutomaticInteractions } from './automaticInteractions.js';
+import { switchEngineFloor } from './floorTransitions.js';
+import { updateFogOfWar } from './fogOfWar.js';
 import {
   beginEngineOutroExfil,
   createIntroCinematic,
@@ -86,6 +90,7 @@ export class HeistSimulationEngine {
     this.carriedLoot = 0;
     this.looseCashPicked = 0;
     this.bannerText = ''; this.bannerTimer = 0;
+    this.vaultRevealNoticeTimer = 0;
     this.cinematic = null; this.lethalAuthorized = false; this.defeatReason = null;
     this.activeTiming = null; this.activeTimingTarget = null;
     this.seenAlertIds = new Set();
@@ -93,6 +98,7 @@ export class HeistSimulationEngine {
     this.decoys = []; this.smokes = []; this.projectiles = [];
     this.ripples = []; this.particles = []; this.floatTexts = [];
     this.hudSyncTimer = 0; this.lastFrameTs = 0; this.rafId = null;
+    this.fogUpdateTimer = 0;
     this.checkpointTimer = 30;
     this.currentEmail = null;
     this.lastCheckpointAt = null;
@@ -109,6 +115,11 @@ export class HeistSimulationEngine {
   getCurrentFloor() {
     if (!this.map) return null;
     return this.map.floors[this.floorIndex] || this.map.floors[0];
+  }
+
+  isPrimaryVaultRevealed() {
+    return this.isPrimaryComplete() || this.player?.vaultRevealed === true ||
+      (this.player?.collectedVaultKeys || []).length >= REQUIRED_VAULT_KEYS;
   }
 
   isSuppressorAttached() {
@@ -190,6 +201,7 @@ export class HeistSimulationEngine {
     this.looseCashPicked = 0;
     this.elapsedTime = 0;
     this.activeTiming = null;
+    this.vaultRevealNoticeTimer = 0;
     this.activeTimingTarget = null;
     this.seenAlertIds.clear();
     this.telemetry = createEmptyTelemetry();
@@ -206,6 +218,7 @@ export class HeistSimulationEngine {
     soundEngine.playVanEngine('arrive');
     this.setBanner(`${this.map.archetypeLabel} - Arrival in Progress`, 1.9);
     this.pushHud();
+    updateFogOfWar(this, true);
     this.requestMissionCheckpoint();
   }
 
@@ -232,25 +245,7 @@ export class HeistSimulationEngine {
   }
 
   switchFloor(targetFloor, tx, ty, doorTx, doorTy) {
-    if (!this.map || !this.map.floors[targetFloor]) return;
-    this.floorIndex = targetFloor;
-    this.player.x = tx * TILE_SIZE + 16;
-    this.player.y = ty * TILE_SIZE + 16;
-    this.player.vx = 0; this.player.vy = 0; this.player.stairCooldown = 0.9;
-    this.player.arrestProgress = 0; this.player.beingArrestedBy = null;
-    if (doorTx !== undefined && doorTy !== undefined) {
-      this.player.facing = Math.atan2(ty - doorTy, tx - doorTx);
-      const fl = this.getCurrentFloor();
-      fl.doorAnims[`${doorTx},${doorTy}`] = { progress: 1, target: 1, closeTimer: 1.6 };
-      if (fl.tiles[doorTy]?.[doorTx] === 'door_closed') fl.tiles[doorTy][doorTx] = 'door_open';
-    }
-    this.camX = this.player.x; this.camY = this.player.y;
-    this.decoys = []; this.smokes = []; this.projectiles = []; this.ripples = [];
-    const fl = this.getCurrentFloor();
-    this.setBanner(`Entered ${fl.name}`, 2.0);
-    soundEngine.playDoor(true);
-    this.pushHud();
-    this.requestMissionCheckpoint();
+    return switchEngineFloor(this, targetFloor, tx, ty, doorTx, doorTy);
   }
 
   setPaused(paused) {
@@ -414,6 +409,7 @@ export class HeistSimulationEngine {
   update(dt) {
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.vaultRevealNoticeTimer > 0) this.vaultRevealNoticeTimer = Math.max(0, this.vaultRevealNoticeTimer - dt);
 
     if (this.mode === 'title') {
       this.elapsedTime += dt;
@@ -448,7 +444,10 @@ export class HeistSimulationEngine {
         p.facing = Math.atan2(wy - p.y, wx - p.x);
       }
       updatePlayerMovement(this, moveX, moveY, holdingRun, dt);
+      updateAutomaticInteractions(this);
     }
+    this.fogUpdateTimer -= dt;
+    if (this.fogUpdateTimer <= 0) updateFogOfWar(this, true);
 
     updateHazardsSystem(this.hooks, worldDt);
     updateEnemiesSystem(this.hooks, worldDt);

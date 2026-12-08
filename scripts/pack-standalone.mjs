@@ -52,6 +52,15 @@ if (fs.existsSync(logoPath)) {
   );
 }
 
+const appIconPath = path.join(root, 'public', 'pixel-thief-logo.png');
+if (fs.existsSync(appIconPath)) {
+  const appIconData = Buffer.from(fs.readFileSync(appIconPath)).toString('base64');
+  html = html.replaceAll(
+    '/pixel-thief-logo.png',
+    `data:image/png;base64,${appIconData}`
+  );
+}
+
 const heroPath = path.join(root, 'public', 'pixel-thief-logo.jpg');
 if (fs.existsSync(heroPath)) {
   const heroData = Buffer.from(fs.readFileSync(heroPath)).toString('base64');
@@ -85,5 +94,4 @@ for (const relativePath of embeddedPixelArt) {
 
 const outputName = 'PixelThief.html';
 fs.writeFileSync(path.join(distDir, outputName), html);
-fs.writeFileSync(path.join(root, outputName), html);
 console.log(`Created standalone game: ${outputName}`);

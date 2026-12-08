@@ -1,4 +1,5 @@
 import { gameEventBus } from '../core/eventBus.js';
+import { getAssetRule } from '../data/assetRules.js';
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
 import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
@@ -8,16 +9,13 @@ import {
   stepTimingAttempt,
 } from '../mechanics/rules.js';
 import { soundEngine } from './audio.js';
-import { toggleRegularDoor } from './doorInteractions.js';
 import {
   dropBody,
   pickupBody,
   concealBody,
 } from './bodyInteractions.js';
-import {
-  collectPickup,
-} from './pickupInteractions.js';
 import { resolvePrimaryInteraction } from './interactionResolver.js';
+import { collectPickup } from './pickupInteractions.js';
 import { toggleHidingSpot } from './simPlayer.js';
 
 function hasLockpick(engine) {
@@ -44,11 +42,6 @@ export function handlePrimaryInteract(engine) {
 
   if (action.type === 'exit_cover') {
     toggleHidingSpot(engine, null);
-    return;
-  }
-
-  if (action.type === 'door') {
-    toggleRegularDoor(engine, floor, action.target);
     return;
   }
 
@@ -107,21 +100,6 @@ export function handlePrimaryInteract(engine) {
     collectPickup(engine, action.target);
     return;
   }
-  if (action.type === 'stair') {
-    const stair = action.target;
-    if (p.stairCooldown > 0) return;
-    const landTx = stair.targetLandingTx ?? stair.targetTx;
-    const landTy = stair.targetLandingTy ?? stair.targetTy;
-    engine.switchFloor(
-      stair.targetFloor,
-      landTx,
-      landTy,
-      stair.targetDoorTx,
-      stair.targetDoorTy
-    );
-    return;
-  }
-
   const item = action.target;
 
   if (isHidingSpotKind(item.kind)) {
@@ -141,6 +119,14 @@ export function handlePrimaryInteract(engine) {
     engine.spawnParticles(destX, destY, 12, '#38BDF8', 65, 2.5);
     engine.addFloatText(destX, destY - 18, 'VENT BYPASS', '#38BDF8');
     engine.setBanner('Slipped through the interior air-vent into the adjacent wing.', 2.2);
+    return;
+  }
+
+  if (item.kind === 'fuse_box' && floor.blackoutTimer > 0) {
+    engine.setBanner(
+      `${floor.code} backup power returns in ${Math.ceil(floor.blackoutTimer)}s.`,
+      1.8
+    );
     return;
   }
 
@@ -263,7 +249,8 @@ export function resolveCompletedInteractable(engine, item) {
     return false;
   }
   const floor = engine.getCurrentFloor();
-  item.completed = true;
+  const assetRule = getAssetRule(item.kind);
+  item.completed = assetRule.effectLifetime !== 'timed';
   floor.navigationTiles = null;
   const ix = item.tx * TILE_SIZE + 16;
   const iy = item.ty * TILE_SIZE + 16;
@@ -279,7 +266,9 @@ export function resolveCompletedInteractable(engine, item) {
   }
 
   if (item.kind === 'alarm_panel' || item.kind === 'alarm_box') {
-    floor.alarmsDisabled = true;
+    for (const missionFloor of engine.map.floors) {
+      missionFloor.alarmsDisabled = true;
+    }
     engine.telemetry.alarmsSabotaged = true;
     engine.telemetry.securityDevicesDisabled++;
     engine.telemetry.sideActivitiesDone++;

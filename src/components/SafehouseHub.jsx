@@ -97,7 +97,6 @@ export function SafehouseHub({
       <div className="safehouse-board mx-auto space-y-3.5">
         {/* Compact Top Header */}
         <div className="brass-frame case-file-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <span className="casefile-stamp" aria-hidden="true">RCB-77</span>
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -109,18 +108,15 @@ export function SafehouseHub({
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <p className="casefile-kicker">ROBINTOWN / NIGHT OPERATIONS</p>
-              <h2 className="font-[var(--font-display)] text-base sm:text-lg text-[#172033] leading-tight">
-                HEIST CASE FILE
+              <h2 className="font-[var(--font-display)] text-lg text-[#172033] leading-tight">
+                SAFEHOUSE
               </h2>
-              <div className="casefile-ledger flex items-center gap-3 text-xs font-mono mt-0.5">
+              <div className="casefile-ledger flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-mono mt-0.5">
                 <span className="flex items-center gap-1 font-bold">
                   <Coins className="w-3.5 h-3.5" />${progression.cash}
                 </span>
                 <span>{progression.xp} XP</span>
-                <span>
-                  {profile.label} ({progression.overallMadmanScore})
-                </span>
+                <span>{profile.label}</span>
               </div>
             </div>
           </div>
@@ -131,7 +127,7 @@ export function SafehouseHub({
                 key={id}
                 type="button"
                 onClick={() => setExtraPanel((cur) => (cur === id ? null : id))}
-                className={`px-2.5 py-1.5 text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-2 text-sm font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
                   extraPanel === id ? 'pixel-btn-gold' : 'pixel-btn-wood'
                 }`}
               >
@@ -292,7 +288,7 @@ export function SafehouseHub({
           </div>
         ) : step === 'mission' ? (
           <div className="case-workspace crt-bezel p-3 sm:p-4">
-            <div className="crt-screen p-4 min-h-[430px]">
+            <div className="crt-screen p-3 sm:p-4">
               <InboxTab
                 progression={progression}
                 selectedEmail={selectedEmail}
@@ -317,7 +313,7 @@ export function SafehouseHub({
           />
         ) : (
           <div className="case-workspace crt-bezel p-3 sm:p-4 space-y-3">
-            <div className="crt-screen p-4 min-h-[400px]">
+            <div className="crt-screen p-3 sm:p-4">
               <LoadoutTab
                 progression={progression}
                 selectedEmail={selectedEmail}

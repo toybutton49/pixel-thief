@@ -18,6 +18,11 @@ import {
 } from './floorBuilder.js';
 import { applyProceduralMutations } from './locationMutator.js';
 import { populateFloorEntities } from './mapDecor.js';
+import { applyArchitecturalMaterials } from './materialPlacer.js';
+import {
+  applyIrregularFootprint,
+  selectFootprintProfile,
+} from './irregularFootprint.js';
 import { validateMissionMap } from './mapValidator.js';
 import { buildArchetypeFloorLayout } from './roomTemplates.js';
 import { placeEnclosedStairwell } from './stairPlacer.js';
@@ -32,7 +37,8 @@ function coordKey(tx, ty) {
 }
 
 function findInteriorSpot(floor, anchor, reserved) {
-  for (let r = 0; r <= 3; r++) {
+  const maxRadius = Math.max(floor.width, floor.height);
+  for (let r = 0; r <= maxRadius; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         const tx = anchor.tx + dx;
@@ -43,7 +49,16 @@ function findInteriorSpot(floor, anchor, reserved) {
       }
     }
   }
-  return anchor;
+  throw new MissionGenerationError(
+    `No unoccupied interior tile found near (${anchor.tx},${anchor.ty}).`
+  );
+}
+
+class MissionGenerationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'MissionGenerationError';
+  }
 }
 
 function resolveArchetypeId(email, attempt) {
@@ -60,6 +75,15 @@ function resolveObjectiveMode(email) {
     if (found) return found;
   }
   return OBJECTIVE_MODES[Math.abs(email.seed) % OBJECTIVE_MODES.length];
+}
+
+function buildExtractionZone(height) {
+  const zone = [];
+  const top = height - 3;
+  for (let ty = top; ty <= height - 2; ty++) {
+    for (let tx = 2; tx <= 5; tx++) zone.push({ tx, ty });
+  }
+  return zone;
 }
 
 function buildSingleAttempt(email, intel, attempt) {
@@ -113,6 +137,13 @@ function buildSingleAttempt(email, intel, attempt) {
     twistId: twist.id,
     rng,
   });
+  const footprintProfile = selectFootprintProfile(email.seed + attempt);
+  applyIrregularFootprint(f1, footprintProfile, rng);
+  applyIrregularFootprint(f2, footprintProfile, rng);
+  const extractionZone = buildExtractionZone(height);
+  for (const tile of extractionZone) {
+    f1.tiles[tile.ty][tile.tx] = 'extraction';
+  }
 
   for (const floor of [f1, f2]) {
     for (const row of floor.tiles) {
@@ -225,6 +256,7 @@ function buildSingleAttempt(email, intel, attempt) {
     completed: false,
     requiresTool: primaryNeedsLockpick ? 'lockpick' : null,
     isPrimary: true,
+    vaultRevealed: false,
     isSideObjective: false,
   });
 
@@ -336,16 +368,8 @@ function buildSingleAttempt(email, intel, attempt) {
     }
   }
 
-  const extractionZone = [
-    { tx: 2, ty: 19 },
-    { tx: 3, ty: 19 },
-    { tx: 4, ty: 19 },
-    { tx: 5, ty: 19 },
-    { tx: 2, ty: 20 },
-    { tx: 3, ty: 20 },
-    { tx: 4, ty: 20 },
-    { tx: 5, ty: 20 },
-  ];
+  applyArchitecturalMaterials(f1, email.district);
+  applyArchitecturalMaterials(f2, email.district);
 
   const mission = {
     missionId: email.missionId,
@@ -364,6 +388,7 @@ function buildSingleAttempt(email, intel, attempt) {
     twistLabel: twist.label,
     mirrored: shouldMirror,
     roomCount: rawLayout1.roomCount || null,
+    footprintProfile,
     enclosedVerified: true,
     objectiveModeId: objectiveMode.id,
     objectiveModeLabel: objectiveMode.label,
@@ -371,7 +396,7 @@ function buildSingleAttempt(email, intel, attempt) {
     seed: email.seed,
     securityLevel: tier.rank,
     tileSize: TILE_SIZE,
-    spawn: { tx: 6, ty: 19 },
+    spawn: { tx: 7, ty: height - 3 },
     extractionZone,
     intel: {
       blueprints: Boolean(intel && intel.blueprints),
@@ -390,13 +415,28 @@ function buildSingleAttempt(email, intel, attempt) {
 
 export function generateMissionMap(email, intel = {}) {
   let lastMap = null;
+  let lastError = null;
   for (let attempt = 0; attempt < GAME_CONFIG.map.maxGenerationAttempts; attempt++) {
-    const candidate = buildSingleAttempt(email, intel, attempt);
+    let candidate;
+    try {
+      candidate = buildSingleAttempt(email, intel, attempt);
+    } catch (error) {
+      if (!(error instanceof MissionGenerationError)) throw error;
+      lastError = error;
+      continue;
+    }
     const check = validateMissionMap(candidate);
     if (check.valid) {
       return candidate;
     }
     lastMap = candidate;
   }
-  return lastMap || buildSingleAttempt(email, intel, 0);
+  if (lastError && !lastMap) throw lastError;
+  if (!lastMap) {
+    throw new MissionGenerationError('No mission layout could be generated.');
+  }
+  const violations = validateMissionMap(lastMap).violations;
+  throw new MissionGenerationError(
+    `No valid mission layout was generated: ${violations.join(' | ')}`
+  );
 }

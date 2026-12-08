@@ -6,6 +6,8 @@ import {
   generateProceduralEmail,
 } from '../../src/game/data/gameData.js';
 import { createMissionSnapshot, restoreMissionSnapshot } from '../../src/game/engine/checkpointSystem.js';
+import { updateAutomaticInteractions } from '../../src/game/engine/automaticInteractions.js';
+import { resolvePrimaryInteraction } from '../../src/game/engine/interactionResolver.js';
 import {
   emitNoiseEvent,
   spawnBurstParticles,
@@ -24,6 +26,8 @@ import {
   isBlockingProp,
   isFloorTileBlocked,
 } from '../../src/game/world/astar.js';
+import { getAssetRule } from '../../src/game/data/assetRules.js';
+import { isWallTile } from '../../src/game/data/tileMaterials.js';
 
 test('Mission checkpoint restores the exact active floor and player state', () => {
   const progression = createInitialProgression();
@@ -60,10 +64,17 @@ test('Mission checkpoint restores the exact active floor and player state', () =
   assert.equal(restored.lastCheckpointKind, 'manual');
 });
 
-test('Floor transitions relocate safely and write a checkpoint', () => {
+test('Floor transitions arrive on the destination stairs behind an open door', () => {
   let checkpoints = 0;
   const engine = {
-    map: { floors: [{ name: 'One' }, { name: 'Two' }] },
+    map: { floors: [
+      { name: 'One' },
+      {
+        name: 'Two',
+        tiles: Array.from({ length: 9 }, () => Array(9).fill('floor_wood')),
+        doorAnims: {},
+      },
+    ] },
     floorIndex: 0,
     player: { x: 16, y: 16, vx: 4, vy: 4, arrestProgress: 2, beingArrestedBy: 'cop' },
     decoys: [1],
@@ -79,10 +90,14 @@ test('Floor transitions relocate safely and write a checkpoint', () => {
       checkpoints += 1;
     },
   };
-  HeistSimulationEngine.prototype.switchFloor.call(engine, 1, 5, 7);
+  engine.map.floors[1].tiles[7][6] = 'door_closed';
+  HeistSimulationEngine.prototype.switchFloor.call(engine, 1, 5, 7, 6, 7);
   assert.equal(engine.floorIndex, 1);
   assert.equal(engine.player.x, 176);
   assert.equal(engine.player.y, 240);
+  assert.equal(engine.player.facing, 0);
+  assert.equal(engine.player.stairTransitionLatch, true);
+  assert.equal(engine.map.floors[1].tiles[7][6], 'door_open');
   assert.equal(engine.player.arrestProgress, 0);
   assert.equal(engine.projectiles.length, 0);
   assert.equal(checkpoints, 1);
@@ -165,14 +180,17 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
         }
       }
       for (const item of floor.interactables) {
-        assert.equal(occupied.has(`${item.tx},${item.ty}`), false);
+        const attached = item.attachedToPropId
+          ? floor.props.some((prop) => prop.id === item.attachedToPropId)
+          : false;
+        assert.equal(occupied.has(`${item.tx},${item.ty}`), attached);
         if (item.kind === 'hiding_curtain') {
           const besideWall = [
             floor.tiles[item.ty - 1]?.[item.tx],
             floor.tiles[item.ty + 1]?.[item.tx],
             floor.tiles[item.ty]?.[item.tx - 1],
             floor.tiles[item.ty]?.[item.tx + 1],
-          ].includes('wall');
+          ].some(isWallTile);
           assert.equal(besideWall, true);
         }
       }
@@ -183,6 +201,120 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
       }
     }
   }
+});
+
+test('Generated asset stats and furniture behavior are normalized by asset kind', () => {
+  const email = generateProceduralEmail(91273, 'financial', 1, 'tier_3');
+  const map = generateMissionMap(email);
+  assert.equal(validateMissionMap(map).valid, true);
+
+  for (const floor of map.floors) {
+    for (const prop of floor.props) {
+      const rule = getAssetRule(prop.kind);
+      assert.equal(prop.blocksMovement, prop.exterior ? false : rule.blocksMovement);
+      assert.equal(prop.breakable, rule.breakable);
+    }
+    const cctv = floor.interactables.find((item) => item.kind === 'cctv_terminal');
+    assert.ok(cctv?.attachedToPropId);
+    const securityPanels = floor.interactables.filter(
+      (item) => item.kind === 'fuse_box' || item.kind === 'alarm_panel'
+    );
+    for (const panel of securityPanels) {
+      assert.equal(isWallTile(floor.tiles[panel.ty]?.[panel.tx]), true);
+    }
+  }
+
+  for (const kind of ['desk', 'hiding_desk', 'cabinet', 'hiding_cabinet']) {
+    assert.equal(getAssetRule(kind).canHide, true);
+  }
+});
+
+test('Cash pickups are automatic and do not create Press E actions', () => {
+  const cash = { id: 'cash', x: 48, y: 48, value: 125, kind: 'bill_stack', collected: false };
+  const floor = {
+    width: 4,
+    height: 4,
+    tiles: Array.from({ length: 4 }, () => Array(4).fill('floor_wood')),
+    props: [],
+    interactables: [],
+    cashPickups: [cash],
+    keycardPickups: [],
+    vaultKeyPickups: [],
+    stairs: [],
+    enemies: [],
+  };
+  const engine = {
+    player: {
+      x: 48,
+      y: 48,
+      isHiddenInCabinet: false,
+      carryingBodyId: null,
+      collectedVaultKeys: [],
+    },
+    looseCashPicked: 0,
+    settings: DEFAULT_SETTINGS,
+    inputScheme: 'keyboard',
+    map: { extractionZone: [] },
+    floorIndex: 0,
+    getCurrentFloor: () => floor,
+    addFloatText() {},
+    spawnParticles() {},
+    setBanner() {},
+  };
+
+  assert.equal(resolvePrimaryInteraction(engine), null);
+  assert.equal(updateAutomaticInteractions(engine), true);
+  assert.equal(cash.collected, true);
+  assert.equal(engine.looseCashPicked, 125);
+});
+
+test('Stepping onto stairs automatically transitions to the linked stair tile', () => {
+  const stair = {
+    id: 'stair',
+    tx: 2,
+    ty: 2,
+    targetFloor: 1,
+    targetTx: 5,
+    targetTy: 6,
+    targetLandingTx: 5,
+    targetLandingTy: 7,
+    targetDoorTx: 5,
+    targetDoorTy: 7,
+  };
+  const floor = {
+    tiles: Array.from({ length: 8 }, () => Array(8).fill('floor_wood')),
+    props: [],
+    interactables: [],
+    cashPickups: [],
+    keycardPickups: [],
+    vaultKeyPickups: [],
+    stairs: [stair],
+    enemies: [],
+  };
+  let transition = null;
+  const engine = {
+    player: {
+      x: 80,
+      y: 80,
+      isHiddenInCabinet: false,
+      carryingBodyId: null,
+      collectedVaultKeys: [],
+      stairCooldown: 0,
+      stairTransitionLatch: false,
+    },
+    settings: DEFAULT_SETTINGS,
+    inputScheme: 'keyboard',
+    map: { extractionZone: [] },
+    floorIndex: 0,
+    getCurrentFloor: () => floor,
+    switchFloor(...args) {
+      transition = args;
+    },
+  };
+
+  assert.equal(resolvePrimaryInteraction(engine), null);
+  assert.equal(updateAutomaticInteractions(engine), true);
+  assert.deepEqual(transition, [1, 5, 6, 5, 7]);
 });
 
 test('Furniture silhouettes are solid and cannot be walked through', () => {

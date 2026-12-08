@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Silkscreen", monospace;
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Lucida Console", "Courier New", monospace;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {
@@ -271,6 +271,158 @@
   .title-key-art,
   .title-art-scan::after {
     animation: none;
+  }
+}
+
+/* Keep interactive text readable at desktop scaling and prevent clipped controls. */
+body {
+  font-size: 16px;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+[class*="text-[9px]"] {
+  font-size: 0.75rem;
+}
+
+[class*="text-[10px]"],
+[class*="text-[11px]"] {
+  font-size: 0.8125rem;
+}
+
+[class*="text-xs"] {
+  line-height: 1.4;
+}
+
+[role="dialog"] {
+  overflow-y: auto;
+}
+
+[role="dialog"] button {
+  min-height: 40px;
+}
+
+.casefile-kicker,
+.dossier-label {
+  font-size: 0.75rem;
+}
+
+.safehouse-board {
+  padding-bottom: 16px;
+}
+
+.case-file-header {
+  min-height: 74px;
+}
+
+.case-file-header > div:last-child {
+  justify-content: flex-end;
+}
+
+.prep-tab {
+  min-height: 48px;
+}
+
+.dossier-sheet {
+  min-height: 0;
+}
+
+.brief-copy {
+  max-height: none;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  -webkit-line-clamp: 3;
+}
+
+.mission-callout {
+  min-height: 58px;
+}
+
+.mission-callout p {
+  font-size: 0.6875rem;
+}
+
+.mission-callout strong {
+  font-size: 0.8125rem;
+  white-space: normal;
+}
+
+.mission-score strong {
+  font-size: 1.1rem;
+}
+
+.contract-tags {
+  padding-left: 0;
+}
+
+[data-testid="heist-hud"] {
+  gap: 8px;
+}
+
+[data-testid="heist-hud"] .hud-plaque {
+  backdrop-filter: blur(3px);
+}
+
+@media (max-width: 900px) {
+  .inbox-case {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .contract-index {
+    border-right: 0;
+    border-bottom: 1px dashed rgba(94, 234, 212, 0.26);
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
+
+  .contract-index > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 250px;
+  }
+
+  .prep-tab {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .case-file-header > div:last-child {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .case-file-header > div:last-child > button {
+    justify-content: center;
+  }
+
+  .case-file-header > div:last-child > button:last-child {
+    grid-column: 3;
+  }
+
+  .contract-index > div:last-child {
+    display: block;
+  }
+
+  .prep-tab {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (max-height: 650px) {
+  [data-testid="heist-hud"] > div:first-child > div:first-child > .hud-plaque {
+    transform: scale(0.9);
+    transform-origin: top left;
+  }
+
+  [data-testid="heist-hud"] > div:last-child {
+    transform: scale(0.9);
+    transform-origin: bottom center;
   }
 }
 

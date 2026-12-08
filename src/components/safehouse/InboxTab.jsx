@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Building2, CheckCircle2, Compass, Shuffle, Target } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Shuffle } from 'lucide-react';
 import { DISTRICT_METADATA, TOWN_NAME } from '../../game/data/gameData.js';
 import { DistrictPixelEmblem } from '../PixelIcons.jsx';
 
@@ -14,14 +14,12 @@ export function InboxTab({
     <div className="inbox-case grid grid-cols-1 lg:grid-cols-12 gap-4">
       <aside className="contract-index lg:col-span-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-teal-900/70">
-          <span className="dossier-label">
-            01 / Contract Index ({progression.emails.length})
-          </span>
+          <span className="dossier-label">Contracts ({progression.emails.length})</span>
           <button
             type="button"
             data-testid="scout-random-btn"
             onClick={() => onScoutContract()}
-            className="px-2.5 py-1 bg-teal-950/90 hover:bg-teal-900 border border-teal-600 text-[10px] font-mono font-bold text-violet-200 uppercase flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-teal-950/90 hover:bg-teal-900 border border-teal-600 text-sm font-mono font-bold text-violet-200 flex items-center gap-1.5 cursor-pointer"
           >
             <Shuffle className="w-3 h-3 text-violet-300" />
             Scout New Job
@@ -48,10 +46,10 @@ export function InboxTab({
                     <span className="contract-number">{String(index + 1).padStart(2, '0')}</span>
                     <DistrictPixelEmblem district={email.district} className="w-8 h-8 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-teal-100 truncate">
+                      <p className="text-sm font-bold text-teal-100 truncate">
                         {email.targetName}
                       </p>
-                      <p className="text-[10px] font-mono text-teal-400/90 truncate">
+                      <p className="text-xs font-mono text-teal-400/90 truncate">
                         {meta.name}
                       </p>
                     </div>
@@ -59,18 +57,10 @@ export function InboxTab({
                   {email.completed ? (
                     <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
                   ) : (
-                    <span className="text-[11px] font-mono font-bold text-violet-300 shrink-0">
+                    <span className="text-sm font-mono font-bold text-violet-300 shrink-0">
                       ${email.primaryPayout}
                     </span>
                   )}
-                </div>
-
-                <div className="contract-tags flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-[10px] font-mono">
-                  <span className="text-teal-200">{email.archetypeLabel}</span>
-                  <span className="text-teal-700">|</span>
-                  <span className="text-violet-300">{email.objectiveModeLabel}</span>
-                  <span className="text-teal-700">|</span>
-                  <span className="text-cyan-300">{email.atmosphereLabel || 'Twilight Gold'}</span>
                 </div>
               </button>
             );
@@ -84,31 +74,21 @@ export function InboxTab({
             <span className="dossier-pin" aria-hidden="true" />
             <div className="flex items-start justify-between gap-3 border-b border-teal-900 pb-3">
               <div>
-                <p className="casefile-kicker">
-                  FROM: {selectedEmail.sender} &lt;{selectedEmail.senderHandle}&gt; | {selectedEmail.timestamp}
-                </p>
-                <h3 className="font-[var(--font-display)] text-lg text-[#172033] mt-1">
+                <h3 className="font-[var(--font-display)] text-xl text-[#172033]">
                   {selectedEmail.subject}
                 </h3>
+                <p className="text-sm text-slate-600 mt-1">{selectedEmail.targetName}</p>
               </div>
               <span className="px-2 py-1 bg-violet-500/20 border border-violet-400/60 text-xs font-mono font-bold text-violet-300 shrink-0">
                 ${selectedEmail.primaryPayout}
               </span>
             </div>
 
-            <div className="mission-callouts grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+            <div className="mission-callouts grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm font-mono">
               <div className="mission-callout">
-                <Building2 className="w-4 h-4 shrink-0" />
                 <div className="min-w-0">
                   <p>ROUTE</p>
                   <strong>{selectedEmail.archetypeLabel}</strong>
-                </div>
-              </div>
-              <div className="mission-callout">
-                <Target className="w-4 h-4 shrink-0" />
-                <div className="min-w-0">
-                  <p>TARGET</p>
-                  <strong>{selectedEmail.objectiveModeLabel}</strong>
                 </div>
               </div>
               <div className="mission-callout mission-risk">
@@ -118,24 +98,18 @@ export function InboxTab({
               <div className="mission-callout mission-score">
                 <p>OPTIONAL</p>
                 <strong>+${selectedEmail.sideBonusPayout}</strong>
-                <small>SIDE SCORE</small>
               </div>
             </div>
 
             <div className="handler-brief">
-              <p className="dossier-label">HANDLER BRIEF</p>
+              <p className="dossier-label">Brief</p>
               <p className="brief-copy">{selectedEmail.body}</p>
-              <p className="side-intel">
-                <Compass className="w-4 h-4 shrink-0 mt-0.5" />
-                <span><strong>Side intel:</strong> {selectedEmail.rumor}</span>
-              </p>
             </div>
 
             <div className="dossier-route flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-teal-900">
-              <div>
-                <span>KEYS</span><b>→</b><span>TARGET</span><b>→</b><span>1F EXIT</span>
-                <small> Belt {progression.equippedLoadout.length}/4</small>
-              </div>
+              <span className="text-sm text-slate-600">
+                Toolbelt {progression.equippedLoadout.length}/4
+              </span>
               <button
                 type="button"
                 onClick={onNextStep}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Backpack, CheckCircle2, Crosshair, Eye, Lock, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Crosshair, Eye, Lock, ShoppingBag } from 'lucide-react';
 import {
   AMMO_PACK_COST,
   AMMO_PACK_COUNT,
@@ -8,7 +8,6 @@ import {
   INTEL_OPTIONS,
   PISTOL_COST,
   SIDEARM_SUPPRESSOR_COST,
-  TOWN_NAME,
 } from '../../game/data/gameData.js';
 import { getGadgetGoalStatus } from '../../game/data/shopGoals.js';
 import { evaluateSkillModifiers } from '../../game/mechanics/rules.js';
@@ -31,99 +30,16 @@ export function AlleyShopTab({
 
   return (
     <div className="shop-case space-y-4">
-      <div className="brass-frame broker-header p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <svg
-            viewBox="0 0 32 32"
-            className="w-16 h-16 shrink-0 border-2 border-[#8B5CF6] bg-[#172033]"
-            shapeRendering="crispEdges"
-            aria-hidden="true"
-          >
-            <rect x="0" y="0" width="32" height="32" fill="#0B1220" />
-            <rect x="8" y="4" width="16" height="5" fill="#1E293B" />
-            <rect x="6" y="8" width="20" height="2" fill="#0F172A" />
-            <rect x="10" y="10" width="12" height="9" fill="#E6B89C" />
-            <rect x="12" y="13" width="3" height="2" fill="#0F172A" />
-            <rect x="17" y="13" width="3" height="2" fill="#0F172A" />
-            <rect x="7" y="19" width="18" height="10" fill="#334155" />
-            <rect x="13" y="19" width="6" height="10" fill="#7F1D1D" />
-            <rect x="0" y="26" width="32" height="6" fill="#1E293B" />
-            <rect x="0" y="26" width="32" height="2" fill="#14B8A6" />
-          </svg>
-          <div>
-            <p className="casefile-kicker">
-              02 / BACK ALLEY BROKERS · COUNTER #3
-            </p>
-            <h3 className="font-[var(--font-display)] text-lg text-[#F8FAFC]">
-              SILAS THE BROKER
-            </h3>
-            <p className="text-xs text-[#334155] max-w-md">
-              &quot;Cash up front, no questions asked. Complete {TOWN_NAME} job goals and I&apos;ll
-              bring the better gear out from under the counter.&quot;
-            </p>
-          </div>
+      <div className="brass-frame broker-header p-4 flex items-center justify-between gap-4">
+        <div>
+          <h3 className="font-[var(--font-display)] text-lg text-[#172033]">
+            SILAS THE BROKER
+          </h3>
+          <p className="text-sm text-[#475569]">Tools, ammo, intel.</p>
         </div>
         <div className="parchment-panel px-4 py-2 text-center shrink-0">
-          <p className="text-[10px] font-bold uppercase text-[#475569]">Your Cash</p>
+          <p className="text-xs font-bold uppercase text-[#475569]">Cash</p>
           <p className="font-[var(--font-display)] text-xl text-[#0F766E]">${progression.cash}</p>
-        </div>
-      </div>
-
-      {/* Current Owned Inventory Summary Bar so players never over-buy or double-buy */}
-      <div className="parchment-panel inventory-strip p-3 space-y-2" data-testid="shop-inventory-bar">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#64748B] pb-1.5">
-          <p className="font-[var(--font-display)] text-[11px] uppercase text-[#172033] flex items-center gap-1.5">
-            <Backpack className="w-4 h-4 text-[#0F766E]" />
-            Your Inventory
-          </p>
-          <p className="text-[10px] font-bold uppercase text-[#475569]">
-            Check stock before buying
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <div className="px-2 py-1 bg-[#CBD5E1] border border-[#475569] flex items-center gap-1.5 font-bold text-[#172033]">
-            <LoadoutPixelIcon id="combat_knife" className="w-4 h-4" />
-            <span>Knife</span>
-            <span className="text-[#0F766E]">OWNED</span>
-          </div>
-          {progression.hasPistol ? (
-            <div className="px-2 py-1 bg-[#CBD5E1] border border-[#475569] flex items-center gap-1.5 font-bold text-[#172033]">
-              <LoadoutPixelIcon id="pistol_9mm" className="w-4 h-4" />
-              <span>9mm Pistol</span>
-              <span className="text-[#0F766E]">
-                {progression.ammoReserve} RDS{progression.hasSuppressor ? ' + SILENCED' : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="px-2 py-1 bg-[#B6C2D2]/60 border border-[#64748B] text-[#475569] font-semibold">
-              9mm Pistol: Not Owned
-            </div>
-          )}
-          {GADGET_ORDER.map((gId) => {
-            const def = GADGETS[gId];
-            const unlocked = progression.unlockedGadgets.includes(gId);
-            const stock = progression.gadgetStock[gId] || 0;
-            if (!unlocked && stock <= 0) return null;
-            const isFull = stock >= def.maxCarry;
-            return (
-              <div
-                key={`inv_${gId}`}
-                className={`px-2 py-1 border flex items-center gap-1.5 font-bold ${
-                  isFull
-                    ? 'bg-[#EDE9FE] border-[#7C3AED] text-[#312E81]'
-                    : stock > 0
-                      ? 'bg-[#CCFBF1] border-[#0D9488] text-[#0F766E]'
-                      : 'bg-[#CBD5E1] border-[#64748B] text-[#475569]'
-                }`}
-              >
-                <LoadoutPixelIcon id={gId} className="w-4 h-4" />
-                <span>{def.shortName}</span>
-                <span className="font-mono">
-                  x{stock}/{def.maxCarry}
-                </span>
-              </div>
-            );
-          })}
         </div>
       </div>
 
@@ -151,7 +67,7 @@ export function AlleyShopTab({
                       <LoadoutPixelIcon id={gId} className="w-7 h-7 shrink-0" />
                       <div>
                         <p className="font-bold text-[#172033]">{def.name}</p>
-                        <p className="text-[10px] text-[#475569]">
+                        <p className="text-xs text-[#475569]">
                           {unlocked ? def.role : goal.requirementText}
                         </p>
                       </div>
@@ -170,14 +86,14 @@ export function AlleyShopTab({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#334155] leading-snug">{def.description}</p>
+                  <p className="text-sm text-[#334155] leading-snug">{def.description}</p>
 
                   {unlocked ? (
                     <button
                       type="button"
                       disabled={!canRefill}
                       onClick={() => onRefillGadget(gId)}
-                      className={`w-full py-1.5 text-[11px] font-bold uppercase ${
+                      className={`w-full py-2 text-sm font-bold uppercase ${
                         canRefill ? 'pixel-btn-emerald cursor-pointer' : 'pixel-btn-disabled'
                       }`}
                     >
@@ -188,7 +104,7 @@ export function AlleyShopTab({
                       type="button"
                       disabled={!canUnlock}
                       onClick={() => onUnlockGadget(gId)}
-                      className={`w-full py-1.5 text-[11px] font-bold uppercase flex items-center justify-center gap-1 ${
+                      className={`w-full py-2 text-sm font-bold uppercase flex items-center justify-center gap-1 ${
                         canUnlock ? 'pixel-btn-gold cursor-pointer' : 'pixel-btn-disabled'
                       }`}
                     >
@@ -215,7 +131,7 @@ export function AlleyShopTab({
                   <LoadoutPixelIcon id="pistol_9mm" className="w-7 h-7" />
                   <div>
                     <p className="font-bold text-[#172033]">Compact 9mm Sidearm</p>
-                    <p className="text-[10px] text-[#475569]">
+                    <p className="text-xs text-[#475569]">
                       Starts holstered | Manual reload [R]
                     </p>
                   </div>
@@ -237,7 +153,7 @@ export function AlleyShopTab({
                   type="button"
                   disabled={!mods.canBuyGun || progression.cash < PISTOL_COST}
                   onClick={onBuyPistol}
-                  className={`w-full py-1.5 text-[11px] font-bold uppercase ${
+                  className={`w-full py-2 text-sm font-bold uppercase ${
                     mods.canBuyGun && progression.cash >= PISTOL_COST
                       ? 'pixel-btn-gold cursor-pointer'
                       : 'pixel-btn-disabled'

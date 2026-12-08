@@ -220,6 +220,74 @@ export function createLandmarkDecorSprites() {
     ctx.fillRect(11, 6, 10, 5);
   });
 
+  const serverRack = makeSprite((ctx) => {
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(5, 2, 22, 28);
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(7, 4, 18, 24);
+    for (let row = 0; row < 4; row++) {
+      const y = 6 + row * 5;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(9, y, 14, 3);
+      ctx.fillStyle = row % 2 === 0 ? '#22D3EE' : '#34D399';
+      ctx.fillRect(19, y + 1, 2, 1);
+    }
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(7, 28, 18, 2);
+  });
+
+  const fileCart = makeSprite((ctx) => {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(4, 27, 25, 3);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(5, 7, 22, 19);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(7, 9, 18, 14);
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(9, 11, 14, 4);
+    ctx.fillRect(9, 17, 14, 4);
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(8, 11, 2, 2);
+    ctx.fillRect(8, 17, 2, 2);
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(7, 25, 4, 4);
+    ctx.fillRect(21, 25, 4, 4);
+  });
+
+  const receptionBench = makeSprite((ctx) => {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+    ctx.fillRect(2, 26, 28, 3);
+    ctx.fillStyle = '#312E81';
+    ctx.fillRect(3, 8, 26, 17);
+    ctx.fillStyle = '#6D28D9';
+    ctx.fillRect(5, 10, 22, 12);
+    ctx.fillStyle = '#A78BFA';
+    ctx.fillRect(6, 11, 9, 7);
+    ctx.fillRect(17, 11, 9, 7);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(5, 24, 3, 5);
+    ctx.fillRect(24, 24, 3, 5);
+  });
+
+  const barCart = makeSprite((ctx) => {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(4, 27, 24, 3);
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(5, 7, 22, 20);
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(7, 9, 18, 5);
+    ctx.fillRect(7, 19, 18, 5);
+    ctx.fillStyle = '#0EA5E9';
+    ctx.fillRect(10, 11, 3, 3);
+    ctx.fillStyle = '#22C55E';
+    ctx.fillRect(17, 11, 3, 3);
+    ctx.fillStyle = '#FDE68A';
+    ctx.fillRect(10, 21, 8, 2);
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(6, 25, 4, 4);
+    ctx.fillRect(22, 25, 4, 4);
+  });
+
   return {
     fountain,
     fireplace,
@@ -228,5 +296,9 @@ export function createLandmarkDecorSprites() {
     dining_table: diningTable,
     vault_pillar: vaultPillar,
     crate_stack: crateStack,
+    server_rack: serverRack,
+    file_cart: fileCart,
+    reception_bench: receptionBench,
+    bar_cart: barCart,
   };
 }

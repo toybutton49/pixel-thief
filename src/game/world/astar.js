@@ -1,3 +1,7 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
+import { getAssetRule } from '../data/assetRules.js';
+import { isWallTile } from '../data/tileMaterials.js';
+
 /**
  * Pure grid A* pathfinder on the 32x32 tile map.
  */
@@ -5,7 +9,7 @@
 export function isTileWalkableForAI(tile) {
   return (
     tile !== 'void' &&
-    tile !== 'wall' &&
+    !isWallTile(tile) &&
     tile !== 'shutter_closed' &&
     tile !== 'door_locked' &&
     tile !== 'stairs_up' &&
@@ -16,7 +20,7 @@ export function isTileWalkableForAI(tile) {
 export function isTileWalkableForPlayer(tile) {
   return (
     tile !== 'void' &&
-    tile !== 'wall' &&
+    !isWallTile(tile) &&
     tile !== 'shutter_closed' &&
     tile !== 'door_locked' &&
     tile !== 'door_closed'
@@ -25,36 +29,59 @@ export function isTileWalkableForPlayer(tile) {
 
 export function isTileOpaque(tile) {
   return (
-    tile === 'wall' ||
+    isWallTile(tile) ||
     tile === 'shutter_closed' ||
     tile === 'door_closed' ||
     tile === 'door_locked'
   );
 }
 
-const SOLID_PROP_KINDS = new Set([
-  'bookshelf',
-  'cabinet',
-  'crate_stack',
-  'desk',
-  'dining_table',
-  'display_case',
-  'fireplace',
-  'fountain',
-  'lamp',
-  'plant',
-  'sofa',
-  'statue',
-  'vault_pillar',
-]);
-
 export function isBlockingProp(prop) {
   if (prop?.exterior || prop?.blocksMovement === false) return false;
-  return Boolean(
-    prop &&
-      !prop.broken &&
-      (prop.blocksMovement || SOLID_PROP_KINDS.has(prop.kind))
-  );
+  return Boolean(prop && !prop.broken && (prop.blocksMovement ?? getAssetRule(prop.kind).blocksMovement));
+}
+
+export function getAssetCollisionBounds(asset) {
+  const scale = asset?.collisionScale ?? getAssetRule(asset?.kind).collisionScale;
+  const tileSize = GAME_CONFIG.tileSize;
+  const size = tileSize * Math.max(0.25, Math.min(1, scale));
+  const inset = (tileSize - size) / 2;
+  return {
+    left: asset.tx * tileSize + inset,
+    right: asset.tx * tileSize + tileSize - inset,
+    top: asset.ty * tileSize + inset,
+    bottom: asset.ty * tileSize + tileSize - inset,
+  };
+}
+
+export function isPointBlockedByAsset(floor, x, y, radius = 0) {
+  for (const prop of floor.props || []) {
+    if (!isBlockingProp(prop)) continue;
+    const bounds = getAssetCollisionBounds(prop);
+    if (
+      x + radius > bounds.left &&
+      x - radius < bounds.right &&
+      y + radius > bounds.top &&
+      y - radius < bounds.bottom
+    ) {
+      return true;
+    }
+  }
+  for (const item of floor.interactables || []) {
+    if (item.completed || item.kind.startsWith('vent_')) continue;
+    if (item.isPrimary && !item.vaultRevealed) continue;
+    if (!getAssetRule(item.kind).blocksMovement) continue;
+    const bounds = getAssetCollisionBounds(item);
+    if (
+      x + radius > bounds.left &&
+      x - radius < bounds.right &&
+      y + radius > bounds.top &&
+      y - radius < bounds.bottom
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isFloorTileBlocked(floor, tx, ty) {
@@ -67,7 +94,9 @@ export function isFloorTileBlocked(floor, tx, ty) {
       item.tx === tx &&
       item.ty === ty &&
       !item.completed &&
-      !item.kind.startsWith('vent_')
+      !item.kind.startsWith('vent_') &&
+      (!item.isPrimary || item.vaultRevealed) &&
+      getAssetRule(item.kind).blocksMovement
   );
 }
 

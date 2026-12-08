@@ -1,4 +1,5 @@
 import { isInteriorFloorTile } from './floorBuilder.js';
+import { isWallTile } from '../data/tileMaterials.js';
 
 /**
  * Places sealed 1-door stairwell alcoves so every stair door leads strictly
@@ -31,7 +32,7 @@ function canReachLocally(tiles, start, goal, maxDist = 20) {
       const k = coordKey(nx, ny);
       if (seen.has(k)) continue;
       const t = tiles[ny]?.[nx];
-      if (!t || t === 'wall' || t === 'void' || t === 'shutter_closed' || t === 'stairs_up' || t === 'stairs_down') {
+      if (!t || isWallTile(t) || t === 'void' || t === 'shutter_closed' || t === 'stairs_up' || t === 'stairs_down') {
         continue;
       }
       seen.add(k);
@@ -77,7 +78,7 @@ function tryEncloseAt(floor, tx, ty, stairTile, reserved) {
         blockedBySpecial = true;
         break;
       }
-      if (st !== 'wall') {
+      if (!isWallTile(st)) {
         if (reserved.has(coordKey(sx, sy))) {
           blockedBySpecial = true;
           break;
@@ -166,7 +167,7 @@ export function placeEnclosedStairwell(floor, anchor, stairTile, reserved) {
       if (reserved.has(coordKey(x, y))) continue;
       let wallNeighbors = 0;
       for (const [dx, dy] of CARDINAL_DIRS) {
-        if (floor.tiles[y + dy]?.[x + dx] === 'wall') wallNeighbors++;
+        if (isWallTile(floor.tiles[y + dy]?.[x + dx])) wallNeighbors++;
       }
       const dist = Math.hypot(x - anchor.tx, y - anchor.ty);
       // Strongly prefer corner/wall-hugging tiles close to the anchor

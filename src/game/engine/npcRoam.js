@@ -11,6 +11,7 @@ export function isSafeRoamTile(tiles, tx, ty) {
   if (
     t !== 'floor_wood' &&
     t !== 'floor_marble' &&
+    t !== 'floor_tile' &&
     t !== 'floor_carpet' &&
     t !== 'floor_vault' &&
     t !== 'shadow_cover' &&

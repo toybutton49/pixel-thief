@@ -1,9 +1,11 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   evaluateMadmanProfile,
   evaluateSkillModifiers,
 } from '../mechanics/rules.js';
 import { createEmptyTelemetry } from './simHelpers.js';
+import { applyArchitecturalMaterials } from '../world/materialPlacer.js';
 
 export function createMissionSnapshot(engine, kind = 'auto') {
   if (!engine.map || !engine.currentEmail || !engine.player) return null;
@@ -36,11 +38,25 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
   if (!checkpoint?.map || !checkpoint?.email || !checkpoint?.player) return false;
   engine.currentEmail = { ...checkpoint.email };
   engine.map = JSON.parse(JSON.stringify(checkpoint.map));
+  for (const floor of engine.map.floors) {
+    if (!floor.materialRegions) {
+      applyArchitecturalMaterials(floor, engine.currentEmail.district);
+    }
+  }
   engine.floorIndex = Math.max(
     0,
     Math.min(checkpoint.floorIndex || 0, engine.map.floors.length - 1)
   );
   engine.player = { ...checkpoint.player };
+  engine.player.vaultRevealed =
+    (engine.player.collectedVaultKeys || []).length >= REQUIRED_VAULT_KEYS;
+  if (engine.player.vaultRevealed) {
+    for (const floor of engine.map.floors) {
+      for (const item of floor.interactables || []) {
+        if (item.isPrimary) item.vaultRevealed = true;
+      }
+    }
+  }
   engine.skillMods = evaluateSkillModifiers(progression.unlockedSkills || []);
   engine.prevOverallMadmanScore =
     progression.overallMadmanScore ?? GAME_CONFIG.economy.startingMadmanScore;
@@ -76,6 +92,7 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
   engine.checkpointTimer = 30;
   engine.lastCheckpointAt = checkpoint.savedAt || null;
   engine.lastCheckpointKind = checkpoint.saveKind || 'auto';
+  engine.vaultRevealNoticeTimer = 0;
   engine.camX = engine.player.x;
   engine.camY = engine.player.y;
   engine.renderer.invalidateCache();

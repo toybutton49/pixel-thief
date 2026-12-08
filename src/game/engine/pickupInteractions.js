@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import { hasLineOfSight } from '../mechanics/rules.js';
 import { gameEventBus } from '../core/eventBus.js';
@@ -7,20 +8,7 @@ function pickupEntry(kind, pickup, x, y) {
   return { kind, pickup, x, y };
 }
 
-export function findNearbyPickup(floor, player, maxDistance = 42) {
-  const candidates = [];
-  for (const cash of floor.cashPickups || []) {
-    if (!cash.collected) candidates.push(pickupEntry('cash', cash, cash.x, cash.y));
-  }
-  for (const keycard of floor.keycardPickups || []) {
-    if (!keycard.collected) {
-      candidates.push(pickupEntry('keycard', keycard, keycard.x, keycard.y));
-    }
-  }
-  for (const key of floor.vaultKeyPickups || []) {
-    if (!key.collected) candidates.push(pickupEntry('vault_key', key, key.x, key.y));
-  }
-
+function nearbyPickup(candidates, floor, player, maxDistance) {
   let best = null;
   let bestDistance = maxDistance;
   for (const candidate of candidates) {
@@ -32,6 +20,34 @@ export function findNearbyPickup(floor, player, maxDistance = 42) {
     }
   }
   return best;
+}
+
+export function findNearbyAutomaticPickup(floor, player, maxDistance = 42) {
+  const candidates = [];
+  for (const cash of floor.cashPickups || []) {
+    if (!cash.collected) candidates.push(pickupEntry('cash', cash, cash.x, cash.y));
+  }
+  for (const keycard of floor.keycardPickups || []) {
+    if (!keycard.collected) {
+      candidates.push(pickupEntry('keycard', keycard, keycard.x, keycard.y));
+    }
+  }
+  return nearbyPickup(candidates, floor, player, maxDistance);
+}
+
+export function findNearbyManualPickup(floor, player, maxDistance = 42) {
+  const candidates = [];
+  for (const key of floor.vaultKeyPickups || []) {
+    if (!key.collected) candidates.push(pickupEntry('vault_key', key, key.x, key.y));
+  }
+  return nearbyPickup(candidates, floor, player, maxDistance);
+}
+
+export function findNearbyPickup(floor, player, maxDistance = 42) {
+  return (
+    findNearbyAutomaticPickup(floor, player, maxDistance) ||
+    findNearbyManualPickup(floor, player, maxDistance)
+  );
 }
 
 export function collectPickup(engine, target) {
@@ -67,6 +83,15 @@ export function collectPickup(engine, target) {
     key.color
   );
   gameEventBus.emit('vault_key_found', { keyId: key.keyId, count });
+  if (count >= REQUIRED_VAULT_KEYS) {
+    engine.player.vaultRevealed = true;
+    engine.vaultRevealNoticeTimer = GAME_CONFIG.overlays.vaultRevealDurationSec;
+    for (const floor of engine.map?.floors || []) {
+      for (const item of floor.interactables || []) {
+        if (item.isPrimary) item.vaultRevealed = true;
+      }
+    }
+  }
   engine.setBanner(
     count >= REQUIRED_VAULT_KEYS
       ? 'All four Vault Keys recovered. Find the primary target.'

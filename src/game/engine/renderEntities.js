@@ -1,9 +1,12 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
+import { ARREST_DURATION_SEC } from '../mechanics/rules.js';
 import {
-  ARREST_DURATION_SEC,
-  castVisionRay,
-  isSecurityArchetype,
-} from '../mechanics/rules.js';
+  buildClippedConePoints,
+  drawClippedVisionCone,
+  getNpcVisionPalette,
+} from './visionRendering.js';
+import { drawCenteredPixelSprite } from './spriteDrawing.js';
 
 /**
  * Renders raycast-clipped vision cones, visible sound waves, Y-sorted props/actors,
@@ -11,52 +14,27 @@ import {
  */
 
 export function drawVisionConesAndPaths(ctx, floor, hooks, visionScale) {
+  const palette = getNpcVisionPalette(
+    hooks.hasPlayerBeenSpotted?.() === true,
+    hooks.getDetectionSeverity?.() ?? hooks.getNotoriety?.() ?? 0
+  );
   for (const enemy of floor.enemies) {
     if (enemy.isDown) continue;
     const range = enemy.visionRange * visionScale;
-    const rays = 16;
-    const startA = enemy.facing - enemy.visionHalfAngle;
-    const endA = enemy.facing + enemy.visionHalfAngle;
-
-    const isSecurity = isSecurityArchetype(enemy.archetype);
-    const highAlert = enemy.alertState === 'combat' || enemy.alertState === 'alerted' || enemy.alertState === 'reporting';
-    const palette = isSecurity
-      ? highAlert
-        ? { inner: 'rgba(239, 68, 68, 0.42)', outer: 'rgba(239, 68, 68, 0.08)', edge: 'rgba(252, 165, 165, 0.9)' }
-        : enemy.alertState === 'suspicious'
-          ? { inner: 'rgba(239, 68, 68, 0.34)', outer: 'rgba(239, 68, 68, 0.06)', edge: 'rgba(248, 113, 113, 0.85)' }
-          : { inner: 'rgba(220, 38, 38, 0.25)', outer: 'rgba(220, 38, 38, 0.04)', edge: 'rgba(248, 113, 113, 0.7)' }
-      : highAlert
-        ? { inner: 'rgba(59, 130, 246, 0.4)', outer: 'rgba(59, 130, 246, 0.07)', edge: 'rgba(147, 197, 253, 0.9)' }
-        : enemy.alertState === 'suspicious'
-          ? { inner: 'rgba(59, 130, 246, 0.32)', outer: 'rgba(59, 130, 246, 0.05)', edge: 'rgba(96, 165, 250, 0.84)' }
-          : { inner: 'rgba(37, 99, 235, 0.24)', outer: 'rgba(37, 99, 235, 0.04)', edge: 'rgba(96, 165, 250, 0.72)' };
-
-    const grad = ctx.createRadialGradient(enemy.x, enemy.y, 6, enemy.x, enemy.y, Math.max(12, range));
-    grad.addColorStop(0, palette.inner);
-    grad.addColorStop(1, palette.outer);
-
-    const conePoints = [];
-    for (let i = 0; i <= rays; i++) {
-      const a = startA + ((endA - startA) * i) / rays;
-      conePoints.push(castVisionRay(floor.tiles, { x: enemy.x, y: enemy.y }, a, range));
-    }
-
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(enemy.x, enemy.y);
-    for (const pt of conePoints) ctx.lineTo(pt.x, pt.y);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = palette.edge;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    const origin = { x: enemy.x, y: enemy.y };
+    const conePoints = buildClippedConePoints(
+      floor.tiles,
+      origin,
+      enemy.facing,
+      enemy.visionHalfAngle,
+      range
+    );
+    drawClippedVisionCone(ctx, origin, range, conePoints, palette);
 
     // Live inner suspicion fill wedge so detection climbing 0 -> 1 is readable in-world
     if (enemy.suspicion > 0.06 && enemy.alertState !== 'combat') {
       const fillRatio = Math.min(1, enemy.suspicion);
-      ctx.fillStyle = isSecurity ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.36)';
+      ctx.fillStyle = palette.inner;
       ctx.beginPath();
       ctx.moveTo(enemy.x, enemy.y);
       for (const pt of conePoints) {
@@ -165,7 +143,13 @@ function drawPlayerActor(ctx, sprites, hooks) {
   if (p.inShadow || p.inSmoke) {
     ctx.globalAlpha = 0.65;
   }
-  ctx.drawImage(sprite, -16, -20);
+  drawCenteredPixelSprite(
+    ctx,
+    sprite,
+    0,
+    -4,
+    GAME_CONFIG.rendering.actorScale
+  );
   if (p.hitFlash > 0) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.fillRect(-10, -16, 20, 26);
@@ -279,7 +263,13 @@ function drawEnemyActor(ctx, sprites, hooks, enemy, elapsed) {
     ctx.rotate(Math.PI / 2);
     ctx.globalAlpha = 0.65;
   }
-  ctx.drawImage(sprite, -16, -20);
+  drawCenteredPixelSprite(
+    ctx,
+    sprite,
+    0,
+    -4,
+    GAME_CONFIG.rendering.actorScale
+  );
   if (enemy.hitFlashTimer > 0) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.fillRect(-10, -16, 20, 26);

@@ -314,6 +314,31 @@ export function HeistHud({
 
         {/* Center Banner + Arrest Warning Bar */}
         <div className="flex-1 flex flex-col items-center gap-2">
+          {hud.vaultRevealToast && (
+            <div
+              className="hud-plaque px-5 py-3 border-2 border-amber-300 bg-[#251707]/95 text-center shadow-2xl"
+              data-testid="vault-reveal-toast"
+              role="status"
+            >
+              <div className="flex items-center justify-center gap-2 font-[var(--font-display)] text-sm text-amber-300 uppercase">
+                <KeyRound className="w-4 h-4" />
+                Vault available
+              </div>
+              <div className="text-xs text-amber-100 mt-1">
+                All keys found. The main vault is now revealed on the map.
+              </div>
+            </div>
+          )}
+          {hud.primaryTargetFloorCode && (
+            <div className="hud-plaque px-4 py-2 text-center min-w-44">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-teal-300">
+                Primary target
+              </div>
+              <div className="text-sm font-bold uppercase text-[#FDE68A] mt-0.5">
+                {hud.primaryTargetKind} / {hud.primaryTargetFloorCode}
+              </div>
+            </div>
+          )}
           {hud.arrestProgress > 0.05 && (
             <div
               className="hud-plaque px-3.5 py-2 border-2 border-[#EF4444] bg-[#2A0909]/95 w-80 space-y-1"
@@ -345,10 +370,15 @@ export function HeistHud({
         <div className="flex flex-col items-end gap-2 pointer-events-auto">
           <div className="flex items-center gap-1.5">
             <div
-              className="hud-plaque px-2.5 py-1.5 font-[var(--font-display)] text-xs text-[#A78BFA]"
+              className="hud-plaque min-w-32 px-3 py-2 text-center"
               title={`${hud.floorCode} ${hud.floorName}`}
             >
-              {hud.floorCode}
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-teal-300">
+                Floor {hud.floorIndex + 1}/{hud.floorCount}
+              </div>
+              <div className="font-[var(--font-display)] text-lg leading-none text-[#EDE9FE] mt-1">
+                {hud.floorCode}
+              </div>
             </div>
             <button
               type="button"
@@ -434,7 +464,7 @@ export function HeistHud({
           </button>
         )}
         {hud.contextPrompt && !hud.canExfilNow && (
-          <div className="hud-plaque px-3.5 py-1.5 text-xs font-bold text-[#2DD4BF]">
+          <div className="hud-plaque relative z-30 px-4 py-2 text-sm font-bold text-[#2DD4BF] shadow-2xl">
             {hud.contextPrompt}
           </div>
         )}

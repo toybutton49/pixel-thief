@@ -1,4 +1,5 @@
 import { ATMOSPHERE_MOODS, TILE_SIZE } from '../data/gameData.js';
+import { isWallTile } from '../data/tileMaterials.js';
 
 /**
  * Architectural 3/4 depth pass (wall drop-shadows, facade windows, street crosswalks)
@@ -20,24 +21,25 @@ export function drawArchitecturalPolish(mctx, floor, district, venueKind = 'mans
       const py = y * TILE_SIZE;
 
       // 1. Soft 3/4 wall drop-shadow onto floor tiles directly south of solid walls
-      if (tile !== 'wall' && tile !== 'void') {
+      if (!isWallTile(tile) && tile !== 'void') {
         const north = y > 0 ? floor.tiles[y - 1][x] : null;
-        if (north === 'wall') {
+        if (isWallTile(north)) {
           mctx.fillStyle = 'rgba(10, 8, 18, 0.30)';
           mctx.fillRect(px, py, TILE_SIZE, 6);
           mctx.fillStyle = 'rgba(10, 8, 18, 0.14)';
           mctx.fillRect(px, py + 6, TILE_SIZE, 4);
         }
         const west = x > 0 ? floor.tiles[y][x - 1] : null;
-        if (west === 'wall') {
+        if (isWallTile(west)) {
           mctx.fillStyle = 'rgba(10, 8, 18, 0.16)';
           mctx.fillRect(px, py, 3, TILE_SIZE);
         }
       }
 
       // 2. Venue-distinct south facade architecture overlooking the street
-      if (tile === 'wall' && y === 17 && x >= 3 && x <= 26) {
-        const south = floor.tiles[18]?.[x];
+      const facadeRow = h - 5;
+      if (isWallTile(tile) && y === facadeRow && x >= 3 && x <= w - 4) {
+        const south = floor.tiles[y + 1]?.[x];
         if (south === 'street' || south === 'sidewalk') {
           if (venueKind === 'storefront' && x % 2 === 0) {
             // Wide glass shop display window + striped boutique awning
@@ -91,7 +93,7 @@ export function drawArchitecturalPolish(mctx, floor, district, venueKind = 'mans
       // 3. Venue-specific exterior surroundings (Harbor water & pilings for docks, shrubs/plaza elsewhere)
       const hash = tileHash(x, y);
       if (tile === 'void') {
-        if (venueKind === 'docks' && y < 18) {
+        if (venueKind === 'docks' && y < h - 8) {
           mctx.fillStyle = '#0C3559';
           mctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
           if ((x + y) % 2 === 0) {
@@ -109,7 +111,7 @@ export function drawArchitecturalPolish(mctx, floor, district, venueKind = 'mans
           mctx.fillStyle = venueKind === 'storefront' ? '#64748B' : district === 'suburbs' ? '#86EFAC' : '#334155';
           mctx.fillRect(px + (hash % 20) + 4, py + ((hash >> 3) % 18) + 6, 3, 2);
         }
-      } else if (tile === 'street' && y === 19 && x >= 13 && x <= 16) {
+      } else if (tile === 'street' && y === h - 3 && x >= Math.floor(w / 2) - 5 && x <= Math.floor(w / 2) - 2) {
         mctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
         mctx.fillRect(px + 4, py + 4, 24, 4);
         mctx.fillRect(px + 4, py + 14, 24, 4);
@@ -122,13 +124,21 @@ export function drawArchitecturalPolish(mctx, floor, district, venueKind = 'mans
   }
 }
 
-export function drawWorldLightingAndEffects(ctx, map, floor, elapsed, inBlackout) {
+export function drawWorldLightingAndEffects(
+  ctx,
+  map,
+  floor,
+  elapsed,
+  inBlackout,
+  primaryVaultRevealed
+) {
   // 1. Warm facade window light spill onto sidewalk on 1F
   if (floor.index === 0 && !inBlackout) {
-    for (let x = 4; x <= 25; x++) {
-      if (x % 3 !== 1 || floor.tiles[17]?.[x] !== 'wall') continue;
+    const facadeRow = floor.height - 5;
+    for (let x = 4; x <= floor.width - 5; x++) {
+      if (x % 3 !== 1 || !isWallTile(floor.tiles[facadeRow]?.[x])) continue;
       const gx = x * TILE_SIZE + 16;
-      const gy = 18 * TILE_SIZE + 8;
+      const gy = (facadeRow + 1) * TILE_SIZE + 8;
       ctx.fillStyle =
         map.district === 'citadel'
           ? 'rgba(56, 189, 248, 0.10)'
@@ -160,6 +170,7 @@ export function drawWorldLightingAndEffects(ctx, map, floor, elapsed, inBlackout
   // 3. Treasure glint sparkles on primary/side objectives & gold pickups
   for (const item of floor.interactables) {
     if (item.completed || (!item.isPrimary && !item.isSideObjective)) continue;
+    if (item.isPrimary && !primaryVaultRevealed) continue;
     const phase = (elapsed * 1.4 + item.tx * 0.7) % 1;
     if (phase < 0.35) {
       const a = Math.sin((phase / 0.35) * Math.PI);

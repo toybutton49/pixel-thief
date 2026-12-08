@@ -1,4 +1,6 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
+import { isWallTile } from '../data/tileMaterials.js';
+import { applyAssetRule } from '../data/assetRules.js';
 import {
   buildCashPickup,
   isInteriorFloorTile,
@@ -7,6 +9,13 @@ import {
 } from './floorBuilder.js';
 import { isBlockingProp } from './astar.js';
 import { placeFloorHazards } from './hazardPlacer.js';
+import {
+  canPlaceInterior,
+  coordKey,
+  findNearbyInterior,
+  findNearbyWallInterior,
+  findNearbyWallMount,
+} from './placementRules.js';
 
 /**
  * Populates a carved procedural floor with props, hiding spots, vents, medkits, loose cash,
@@ -24,61 +33,16 @@ const GUARD_NAMES = [
   'Clerk Nolan',
 ];
 
-function coordKey(tx, ty) {
-  return `${tx},${ty}`;
-}
-
 function createProp(tx, ty, kind, exterior = false) {
-  const prop = {
+  return applyAssetRule({
+    id: `prop_${kind}_${tx}_${ty}`,
     tx,
     ty,
     kind,
     blocksMovement: isBlockingProp({ kind }),
-    breakable: kind === 'display_case',
     broken: false,
     exterior,
-  };
-  if (exterior) prop.blocksMovement = false;
-  return prop;
-}
-
-function canPlaceInterior(floor, tx, ty, reserved) {
-  const tile = floor.tiles[ty]?.[tx];
-  return isInteriorFloorTile(tile) && !reserved.has(coordKey(tx, ty));
-}
-
-function findNearbyInterior(floor, originTx, originTy, reserved) {
-  for (let r = 0; r <= 3; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const tx = originTx + dx;
-        const ty = originTy + dy;
-        if (canPlaceInterior(floor, tx, ty, reserved)) {
-          return { tx, ty };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-function findNearbyWallInterior(floor, originTx, originTy, reserved) {
-  for (let r = 0; r <= 4; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const tx = originTx + dx;
-        const ty = originTy + dy;
-        if (!canPlaceInterior(floor, tx, ty, reserved)) continue;
-        const besideWall =
-          floor.tiles[ty - 1]?.[tx] === 'wall' ||
-          floor.tiles[ty + 1]?.[tx] === 'wall' ||
-          floor.tiles[ty]?.[tx - 1] === 'wall' ||
-          floor.tiles[ty]?.[tx + 1] === 'wall';
-        if (besideWall) return { tx, ty };
-      }
-    }
-  }
-  return null;
+  });
 }
 
 export function populateFloorEntities({
@@ -95,11 +59,12 @@ export function populateFloorEntities({
 
   // 1. Exterior Street Decor on 1F (non-blocking trees, streetlamps, and curbs)
   if (isGround) {
+    const streetY = floor.height - 4;
     const streetDecor = [
-      { tx: 1, ty: 18, kind: 'tree' },
-      { tx: 9, ty: 18, kind: 'lamp' },
-      { tx: 19, ty: 18, kind: 'lamp' },
-      { tx: 27, ty: 18, kind: 'tree' },
+      { tx: 1, ty: streetY, kind: 'tree' },
+      { tx: 9, ty: streetY, kind: 'lamp' },
+      { tx: floor.width - 11, ty: streetY, kind: 'lamp' },
+      { tx: floor.width - 3, ty: streetY, kind: 'tree' },
     ];
     for (const d of streetDecor) {
       floor.props.push(createProp(d.tx, d.ty, d.kind, true));
@@ -109,10 +74,16 @@ export function populateFloorEntities({
   // 2. Interior Props (never overlap stairs, interactables, or reserved tiles)
   const occupiedProp = new Set();
   for (const p of layout.decorProps) {
-    if (canPlaceInterior(floor, p.tx, p.ty, reserved)) {
-      occupiedProp.add(coordKey(p.tx, p.ty));
-      reserved.add(coordKey(p.tx, p.ty));
-      floor.props.push(createProp(p.tx, p.ty, p.kind));
+    const rule = applyAssetRule({ kind: p.kind });
+    const pos = rule.placement === 'wall_adjacent'
+      ? findNearbyWallInterior(floor, p.tx, p.ty, reserved)
+      : canPlaceInterior(floor, p.tx, p.ty, reserved)
+        ? { tx: p.tx, ty: p.ty }
+        : findNearbyInterior(floor, p.tx, p.ty, reserved);
+    if (pos) {
+      occupiedProp.add(coordKey(pos.tx, pos.ty));
+      reserved.add(coordKey(pos.tx, pos.ty));
+      floor.props.push(createProp(pos.tx, pos.ty, p.kind));
     }
   }
 
@@ -120,23 +91,23 @@ export function populateFloorEntities({
   const venueKind = email.venueKind || (email.district === 'citadel' ? 'citadel' : email.district === 'financial' ? 'bank' : 'mansion');
   const districtPool =
     venueKind === 'docks'
-      ? ['crate_stack', 'crate_stack', 'desk', 'lamp', 'vault_pillar']
+      ? ['crate_stack', 'crate_stack', 'desk', 'cabinet', 'bar_cart', 'lamp', 'vault_pillar']
       : venueKind === 'storefront'
-        ? ['display_case', 'display_case', 'desk', 'bookshelf', 'plant', 'lamp']
+        ? ['display_case', 'display_case', 'desk', 'reception_bench', 'file_cart', 'bar_cart', 'bookshelf', 'plant', 'lamp']
         : venueKind === 'gallery'
-          ? ['statue', 'display_case', 'fountain', 'plant', 'vault_pillar']
+          ? ['statue', 'display_case', 'fountain', 'file_cart', 'reception_bench', 'plant', 'vault_pillar']
           : venueKind === 'bank' || venueKind === 'citadel'
-            ? ['vault_pillar', 'statue', 'display_case', 'desk', 'bookshelf', 'lamp']
-            : ['sofa', 'dining_table', 'fireplace', 'bookshelf', 'plant', 'lamp'];
+            ? ['vault_pillar', 'statue', 'display_case', 'desk', 'server_rack', 'file_cart', 'cabinet', 'bookshelf', 'lamp']
+            : ['sofa', 'dining_table', 'fireplace', 'bookshelf', 'reception_bench', 'file_cart', 'cabinet', 'plant', 'lamp'];
   const cornerSpots = [];
   for (let y = 3; y < floor.height - 4; y++) {
     for (let x = 3; x < floor.width - 3; x++) {
       if (!canPlaceInterior(floor, x, y, reserved) || occupiedProp.has(coordKey(x, y))) continue;
       const adjWall =
-        floor.tiles[y - 1]?.[x] === 'wall' ||
-        floor.tiles[y + 1]?.[x] === 'wall' ||
-        floor.tiles[y]?.[x - 1] === 'wall' ||
-        floor.tiles[y]?.[x + 1] === 'wall';
+        isWallTile(floor.tiles[y - 1]?.[x]) ||
+        isWallTile(floor.tiles[y + 1]?.[x]) ||
+        isWallTile(floor.tiles[y]?.[x - 1]) ||
+        isWallTile(floor.tiles[y]?.[x + 1]);
       if (!adjWall) continue;
       let nearDoorOrStair = false;
       for (let dy = -1; dy <= 1 && !nearDoorOrStair; dy++) {
@@ -151,18 +122,28 @@ export function populateFloorEntities({
       if (!nearDoorOrStair) cornerSpots.push({ tx: x, ty: y });
     }
   }
-  const extraPropTarget = 5;
+  const extraPropTarget = GAME_CONFIG.map.extraPropTarget;
+  const signatureKind =
+    venueKind === 'bank' || venueKind === 'citadel'
+      ? 'server_rack'
+      : venueKind === 'storefront'
+        ? 'bar_cart'
+        : venueKind === 'gallery'
+          ? 'reception_bench'
+          : venueKind === 'docks'
+            ? 'file_cart'
+            : 'reception_bench';
   for (let i = 0; i < extraPropTarget && cornerSpots.length > 0; i++) {
     const pickIdx = Math.floor(rng() * cornerSpots.length);
     const spot = cornerSpots.splice(pickIdx, 1)[0];
     const tooClose = floor.props.some((fp) => Math.hypot(fp.tx - spot.tx, fp.ty - spot.ty) < 3);
-    if (tooClose) continue;
+    if (tooClose && i > 0) continue;
     occupiedProp.add(coordKey(spot.tx, spot.ty));
     reserved.add(coordKey(spot.tx, spot.ty));
     floor.props.push(createProp(
       spot.tx,
       spot.ty,
-      districtPool[Math.floor(rng() * districtPool.length)]
+      i === 0 ? signatureKind : districtPool[Math.floor(rng() * districtPool.length)]
     ));
   }
 
@@ -218,7 +199,7 @@ export function populateFloorEntities({
     }
   }
 
-  // 4. Security Panels (Fuse Box, Alarm Panel, CCTV Desk)
+  // 4. Security panels are mounted on walls, or attached to a physical desk.
   const panelSpecs = [
     {
       spot: layout.panels.fuse,
@@ -244,14 +225,42 @@ export function populateFloorEntities({
   ];
 
   for (const ps of panelSpecs) {
-    const pos = findNearbyInterior(floor, ps.spot.tx, ps.spot.ty, reserved);
+    let pos;
+    let attachedToPropId = null;
+    if (ps.kind === 'cctv_terminal') {
+      const desk = floor.props
+        .filter((prop) => prop.kind === 'desk')
+        .sort((a, b) =>
+          Math.hypot(a.tx - ps.spot.tx, a.ty - ps.spot.ty) -
+          Math.hypot(b.tx - ps.spot.tx, b.ty - ps.spot.ty)
+        )[0];
+      if (desk) {
+        pos = { tx: desk.tx, ty: desk.ty };
+        attachedToPropId = desk.id;
+      } else {
+        pos = findNearbyInterior(floor, ps.spot.tx, ps.spot.ty, reserved);
+        if (pos) {
+          const deskProp = createProp(pos.tx, pos.ty, 'desk');
+          floor.props.push(deskProp);
+          attachedToPropId = deskProp.id;
+          reserved.add(coordKey(pos.tx, pos.ty));
+        }
+      }
+    } else {
+      pos = findNearbyWallMount(floor, ps.spot.tx, ps.spot.ty, reserved);
+      if (pos) reserved.add(coordKey(pos.tx, pos.ty));
+    }
     if (!pos) continue;
-    reserved.add(coordKey(pos.tx, pos.ty));
     floor.interactables.push({
       id: `${floorPrefix}_${ps.kind}`,
       kind: ps.kind,
       tx: pos.tx,
       ty: pos.ty,
+      approachTx: pos.approachTx,
+      approachTy: pos.approachTy,
+      wallDx: pos.wallDx,
+      wallDy: pos.wallDy,
+      attachedToPropId,
       label: ps.label,
       value: 0,
       difficulty: ps.difficulty,
@@ -265,9 +274,19 @@ export function populateFloorEntities({
 
   // 4b. Paired Floor Air-Vent Crawlway Shortcut (silent stealth bypass between wings)
   if (layout.ventPair && layout.ventPair.length === 2) {
-    const ventA = findNearbyInterior(floor, layout.ventPair[0].tx, layout.ventPair[0].ty, reserved);
+    const ventA = findNearbyWallMount(
+      floor,
+      layout.ventPair[0].tx,
+      layout.ventPair[0].ty,
+      reserved
+    );
     if (ventA) reserved.add(coordKey(ventA.tx, ventA.ty));
-    const ventB = findNearbyInterior(floor, layout.ventPair[1].tx, layout.ventPair[1].ty, reserved);
+    const ventB = findNearbyWallMount(
+      floor,
+      layout.ventPair[1].tx,
+      layout.ventPair[1].ty,
+      reserved
+    );
     if (ventA && ventB) {
       reserved.add(coordKey(ventB.tx, ventB.ty));
       floor.interactables.push(
@@ -276,8 +295,8 @@ export function populateFloorEntities({
           kind: 'vent_grate',
           tx: ventA.tx,
           ty: ventA.ty,
-          targetTx: ventB.tx,
-          targetTy: ventB.ty,
+          targetTx: ventB.approachTx,
+          targetTy: ventB.approachTy,
           label: 'Air-Vent Crawlway',
           value: 0,
           difficulty: 0,
@@ -292,8 +311,8 @@ export function populateFloorEntities({
           kind: 'vent_grate',
           tx: ventB.tx,
           ty: ventB.ty,
-          targetTx: ventA.tx,
-          targetTy: ventA.ty,
+          targetTx: ventA.approachTx,
+          targetTy: ventA.approachTy,
           label: 'Air-Vent Crawlway',
           value: 0,
           difficulty: 0,
@@ -309,7 +328,12 @@ export function populateFloorEntities({
 
   // 4c. Field First-Aid Medkit Station
   if (layout.medkitSpot) {
-    const kitPos = findNearbyInterior(floor, layout.medkitSpot.tx, layout.medkitSpot.ty, reserved);
+    const kitPos = findNearbyWallMount(
+      floor,
+      layout.medkitSpot.tx,
+      layout.medkitSpot.ty,
+      reserved
+    );
     if (kitPos) {
       reserved.add(coordKey(kitPos.tx, kitPos.ty));
       floor.interactables.push({
