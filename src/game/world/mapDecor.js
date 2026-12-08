@@ -36,6 +36,7 @@ function createProp(tx, ty, kind, exterior = false) {
     blocksMovement: isBlockingProp({ kind }),
     breakable: kind === 'display_case',
     broken: false,
+    exterior,
   };
   if (exterior) prop.blocksMovement = false;
   return prop;
@@ -99,7 +100,6 @@ export function populateFloorEntities({
       { tx: 9, ty: 18, kind: 'lamp' },
       { tx: 19, ty: 18, kind: 'lamp' },
       { tx: 27, ty: 18, kind: 'tree' },
-      { tx: 28, ty: 20, kind: 'tree' },
     ];
     for (const d of streetDecor) {
       floor.props.push(createProp(d.tx, d.ty, d.kind, true));

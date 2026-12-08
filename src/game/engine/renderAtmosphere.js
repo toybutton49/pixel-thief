@@ -38,7 +38,7 @@ export function drawArchitecturalPolish(mctx, floor, district, venueKind = 'mans
       // 2. Venue-distinct south facade architecture overlooking the street
       if (tile === 'wall' && y === 17 && x >= 3 && x <= 26) {
         const south = floor.tiles[18]?.[x];
-        if (south === 'street') {
+        if (south === 'street' || south === 'sidewalk') {
           if (venueKind === 'storefront' && x % 2 === 0) {
             // Wide glass shop display window + striped boutique awning
             mctx.fillStyle = '#0F172A';

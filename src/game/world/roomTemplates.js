@@ -13,6 +13,7 @@ import {
   buildHighStreetStorefront,
   buildPawnExchange,
 } from './venueLayouts.js';
+import { paintExteriorStreet } from './exteriorBuilder.js';
 
 /**
  * Robintown building layout dispatcher: 8 crafted architectural archetypes plus
@@ -20,11 +21,6 @@ import {
  * Each archetype defines unique silhouettes, room divisions, doorways, stair links,
  * patrol loops, hiding nooks, security mounts, and objective anchors.
  */
-
-function paintExteriorStreet(tiles) {
-  fillTiles(tiles, 0, 18, 29, 21, 'street');
-  fillTiles(tiles, 2, 19, 5, 20, 'extraction');
-}
 
 function buildCourtyardWings(tiles, isGround, base, accent, rng) {
   carveRoom(tiles, 3, 3, 26, 17, base, true);

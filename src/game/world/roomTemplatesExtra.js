@@ -4,16 +4,12 @@ import {
   fillTiles,
   setTileSafe,
 } from './floorBuilder.js';
+import { paintExteriorStreet } from './exteriorBuilder.js';
 
 /**
  * Additional procedural building archetypes (#7 Clocktower Gallery and #8 Velvet Speakeasy).
  * Keeps roomTemplates.js well under the 500-line ceiling while expanding Robintown variety.
  */
-
-function paintExteriorStreet(tiles) {
-  fillTiles(tiles, 0, 18, 29, 21, 'street');
-  fillTiles(tiles, 2, 19, 5, 20, 'extraction');
-}
 
 export function buildClocktowerGallery(tiles, isGround, base, accent, rng) {
   carveRoom(tiles, 3, 3, 26, 17, base, true);

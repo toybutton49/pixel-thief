@@ -8,7 +8,11 @@ import {
 import {
   findNearbyInteractable,
   flushPlayerFromCover,
+  findNearbyStair,
 } from './simPlayer.js';
+import { findNearbyMovableBody } from './bodyInteractions.js';
+import { findNearbyPickup } from './pickupInteractions.js';
+import { resolvePrimaryInteraction } from './interactionResolver.js';
 
 /**
  * Shared subsystem hook bridge, noise propagation, and VFX particle/ripple updates.
@@ -46,6 +50,8 @@ export function createSubsystemHooks(engine) {
     getDebugFlags: () => engine.debugFlags,
     getIntelOwned: () => engine.intelOwned,
     getSettings: () => engine.settings,
+    getInputScheme: () => engine.inputScheme,
+    getPrimaryInteraction: () => resolvePrimaryInteraction(engine),
     getOverviewMapOpen: () => engine.overviewMapOpen,
     getTelemetry: () => engine.telemetry,
     getDecoys: () => engine.decoys,
@@ -58,6 +64,24 @@ export function createSubsystemHooks(engine) {
     isLethalAuthorized: () => Boolean(engine.lethalAuthorized),
     findNearbyInteractable: () =>
       findNearbyInteractable(
+        engine.getCurrentFloor(),
+        engine.player,
+        engine.settings.interactionAssist === false ? 42 : 54
+      ),
+    findNearbyPickup: () =>
+      findNearbyPickup(
+        engine.getCurrentFloor(),
+        engine.player,
+        engine.settings.interactionAssist === false ? 42 : 54
+      ),
+    findNearbyBody: () =>
+      findNearbyMovableBody(
+        engine.getCurrentFloor(),
+        engine.player,
+        engine.settings.interactionAssist === false ? 42 : 54
+      ),
+    findNearbyStair: () =>
+      findNearbyStair(
         engine.getCurrentFloor(),
         engine.player,
         engine.settings.interactionAssist === false ? 42 : 54

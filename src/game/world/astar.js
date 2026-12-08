@@ -34,6 +34,7 @@ export function isTileOpaque(tile) {
 
 const SOLID_PROP_KINDS = new Set([
   'bookshelf',
+  'cabinet',
   'crate_stack',
   'desk',
   'dining_table',
@@ -48,6 +49,7 @@ const SOLID_PROP_KINDS = new Set([
 ]);
 
 export function isBlockingProp(prop) {
+  if (prop?.exterior || prop?.blocksMovement === false) return false;
   return Boolean(
     prop &&
       !prop.broken &&

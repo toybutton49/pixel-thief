@@ -4,20 +4,21 @@ import { TILE_SIZE } from '../data/gameData.js';
 import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   createTimingChallenge,
-  getHidingSpotPrompt,
   isHidingSpotKind,
   stepTimingAttempt,
 } from '../mechanics/rules.js';
 import { soundEngine } from './audio.js';
-import { isPlayerAtExtractionVan } from './missionCinematics.js';
+import { toggleRegularDoor } from './doorInteractions.js';
 import {
-  findNearbyDoor,
-  findNearbyDownedBody,
-  findNearbyInteractable,
-  findNearbyLockedDoor,
-  getInteractionRadius,
-  toggleHidingSpot,
-} from './simPlayer.js';
+  dropBody,
+  pickupBody,
+  concealBody,
+} from './bodyInteractions.js';
+import {
+  collectPickup,
+} from './pickupInteractions.js';
+import { resolvePrimaryInteraction } from './interactionResolver.js';
+import { toggleHidingSpot } from './simPlayer.js';
 
 function hasLockpick(engine) {
   return (
@@ -32,89 +33,26 @@ function hasLockpick(engine) {
  */
 
 export function buildContextPrompt(engine) {
-  const floor = engine.getCurrentFloor();
-  const p = engine.player;
-  const key =
-    engine.inputScheme === 'gamepad'
-      ? 'A'
-      : (engine.settings.keyBindings?.interact || 'KeyE').replace(/^Key/, '').replace(/^Digit/, '');
-
-  if (p.isHiddenInCabinet) {
-    const label = getHidingSpotPrompt(p.hiddenCabinetKind || 'hiding_cabinet', true);
-    return `[${key}] ${label}`;
-  }
-
-  const regularDoor = findNearbyDoor(floor, p, getInteractionRadius(engine));
-  if (regularDoor) {
-    return regularDoor.tile === 'door_open'
-      ? `[${key}] Close Door`
-      : `[${key}] Open Door`;
-  }
-
-  if (isPlayerAtExtractionVan(engine)) {
-    return engine.isPrimaryComplete()
-      ? `[${key}] Board Getaway Van & Exfil!`
-      : 'Getaway Van (Crack the Primary Safe before Exfil)';
-  }
-
-  const lockedDoor = findNearbyLockedDoor(floor, p, getInteractionRadius(engine));
-  if (lockedDoor) {
-    if (p.hasKeycard) {
-      return `[${key}] Swipe Keycard (Unlock Door)`;
-    }
-    const hasRig = hasLockpick(engine);
-    return hasRig
-      ? `[${key}] Pick Locked Door (Lockpick Rig)`
-      : 'Locked Door (Equip Lockpick Rig or find Keycard)';
-  }
-
-  const item = findNearbyInteractable(floor, p, getInteractionRadius(engine));
-  if (item) {
-    if (isHidingSpotKind(item.kind)) {
-      if (item.containsBody) return 'Occupied - a concealed body cannot be moved';
-      const body = findNearbyDownedBody(floor, p, getInteractionRadius(engine));
-      if (body) return `[${key}] Conceal ${body.name}'s body`;
-      return `[${key}] ${getHidingSpotPrompt(item.kind, false)}`;
-    }
-    if (item.kind === 'vent_grate') {
-      return `[${key}] Slip Through Air-Vent`;
-    }
-    if (item.kind === 'medkit_station') {
-      return p.hp >= p.maxHp
-        ? 'First-Aid Cabinet (Vitality Full)'
-        : `[${key}] Use First-Aid Cabinet (+${GAME_CONFIG.player.medkitHealAmount} HP)`;
-    }
-    if (item.isPrimary && p.collectedVaultKeys.length < REQUIRED_VAULT_KEYS) {
-      return `Safe Locked: Need 4 Vault Keys (${p.collectedVaultKeys.length}/${REQUIRED_VAULT_KEYS})`;
-    }
-    if (item.requiresTool === 'lockpick' && !hasLockpick(engine)) {
-      return `${item.label} (Requires Lockpick Rig)`;
-    }
-    if (item.isPrimary) {
-      return `[${key}] Unlock ${item.label} (4/4 Keys)`;
-    }
-    return `[${key}] ${item.label}`;
-  }
-
-  return null;
+  return resolvePrimaryInteraction(engine)?.label || null;
 }
 
 export function handlePrimaryInteract(engine) {
   const floor = engine.getCurrentFloor();
   const p = engine.player;
+  const action = resolvePrimaryInteraction(engine);
+  if (!action) return;
 
-  if (p.isHiddenInCabinet) {
+  if (action.type === 'exit_cover') {
     toggleHidingSpot(engine, null);
     return;
   }
 
-  const regularDoor = findNearbyDoor(floor, p, getInteractionRadius(engine));
-  if (regularDoor) {
-    toggleRegularDoor(engine, floor, regularDoor);
+  if (action.type === 'door') {
+    toggleRegularDoor(engine, floor, action.target);
     return;
   }
 
-  if (isPlayerAtExtractionVan(engine)) {
+  if (action.type === 'extraction') {
     if (engine.isPrimaryComplete()) {
       engine.startOutroExfil();
     } else {
@@ -124,8 +62,8 @@ export function handlePrimaryInteract(engine) {
     return;
   }
 
-  const lockedDoor = findNearbyLockedDoor(floor, p, getInteractionRadius(engine));
-  if (lockedDoor) {
+  if (action.type === 'locked_door') {
+    const lockedDoor = action.target;
     if (p.hasKeycard) {
       floor.tiles[lockedDoor.ty][lockedDoor.tx] = 'door_open';
       floor.navigationTiles = null;
@@ -153,50 +91,42 @@ export function handlePrimaryInteract(engine) {
     return;
   }
 
-  const item = findNearbyInteractable(floor, p, getInteractionRadius(engine));
-  if (!item) return;
-
-  if (isHidingSpotKind(item.kind)) {
-    const body = findNearbyDownedBody(floor, p, getInteractionRadius(engine));
-    if (body && !item.containsBody) {
-      body.isConcealed = true;
-      body.concealedInId = item.id;
-      item.containsBody = true;
-      soundEngine.playHideToggle(true);
-      engine.addFloatText(body.x, body.y - 18, 'BODY CONCEALED', '#34D399');
-      engine.setBanner('Body concealed. This hiding place is now occupied and cannot be used.', 3.0);
-      return;
-    }
-    toggleHidingSpot(engine, item);
+  if (action.type === 'conceal_carried_body') {
+    concealBody(engine, action.target);
+    return;
+  }
+  if (action.type === 'drop_body') {
+    dropBody(engine);
+    return;
+  }
+  if (action.type === 'pickup_body') {
+    pickupBody(engine, action.target);
+    return;
+  }
+  if (action.type === 'pickup') {
+    collectPickup(engine, action.target);
+    return;
+  }
+  if (action.type === 'stair') {
+    const stair = action.target;
+    if (p.stairCooldown > 0) return;
+    const landTx = stair.targetLandingTx ?? stair.targetTx;
+    const landTy = stair.targetLandingTy ?? stair.targetTy;
+    engine.switchFloor(
+      stair.targetFloor,
+      landTx,
+      landTy,
+      stair.targetDoorTx,
+      stair.targetDoorTy
+    );
     return;
   }
 
-  function toggleRegularDoor(engine, floor, door) {
-    const opening = door.tile === 'door_closed';
-    if (!opening) {
-      const centerX = door.tx * TILE_SIZE + TILE_SIZE / 2;
-      const centerY = door.ty * TILE_SIZE + TILE_SIZE / 2;
-      if (Math.hypot(engine.player.x - centerX, engine.player.y - centerY) < TILE_SIZE / 2) {
-        engine.setBanner('Step clear of the doorway before closing it.', 1.8);
-        return;
-      }
-    }
-    const key = `${door.tx},${door.ty}`;
-    if (!floor.doorAnims) floor.doorAnims = {};
-    floor.doorAnims[key] = {
-      progress: opening ? 0 : 1,
-      target: opening ? 1 : 0,
-      closeTimer: 0.28,
-      autoClose: true,
-    };
-    floor.tiles[door.ty][door.tx] = opening ? 'door_open' : 'door_closed';
-    soundEngine.playDoor(opening);
-    engine.addFloatText(
-      door.tx * TILE_SIZE + 16,
-      door.ty * TILE_SIZE,
-      opening ? 'DOOR OPENED' : 'DOOR CLOSED',
-      opening ? '#38BDF8' : '#94A3B8'
-    );
+  const item = action.target;
+
+  if (isHidingSpotKind(item.kind)) {
+    toggleHidingSpot(engine, item);
+    return;
   }
 
   if (item.kind === 'vent_grate') {

@@ -20,6 +20,7 @@ const STATIC_TILE_ART = {
   floor_wood: '/assets/pixel/tiles/floor_wood.svg',
   floor_marble: '/assets/pixel/tiles/floor_marble.svg',
   floor_vault: '/assets/pixel/tiles/floor_vault.svg',
+  sidewalk: '/assets/pixel/tiles/sidewalk.svg',
 };
 
 function paintAsset(url, onReady) {

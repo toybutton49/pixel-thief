@@ -430,7 +430,7 @@ export function HeistHud({
             data-testid="exfil-van-btn"
             className="pointer-events-auto pixel-btn-emerald px-4 py-2 text-xs font-bold cursor-pointer animate-pulse"
           >
-            [{hud.inputScheme === 'gamepad' ? 'A' : 'E'}] BOARD GETAWAY VAN
+            [{hud.controlKeys?.interact || 'E'}] BOARD GETAWAY VAN
           </button>
         )}
         {hud.contextPrompt && !hud.canExfilNow && (

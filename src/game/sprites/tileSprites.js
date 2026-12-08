@@ -332,6 +332,20 @@ export function createDistrictTiles(district) {
     ctx.fillRect(28, 22, 2, 8);
   });
 
+  const sidewalk = makeTile((ctx) => {
+    ctx.fillStyle = '#A8B2BF';
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillStyle = '#CBD5DF';
+    ctx.fillRect(0, 1, 32, 2);
+    ctx.fillStyle = '#718096';
+    ctx.fillRect(0, 14, 32, 2);
+    ctx.fillRect(0, 28, 32, 4);
+    ctx.fillStyle = '#8F9DAC';
+    ctx.fillRect(15, 0, 2, 14);
+    ctx.fillRect(7, 16, 2, 12);
+    ctx.fillRect(24, 16, 2, 12);
+  });
+
   const doorOpen = makeTile((ctx) => {
     ctx.drawImage(district === 'suburbs' ? floorWood : floorMarble, 0, 0);
     ctx.fillStyle = '#2B170A';
@@ -471,6 +485,7 @@ export function createDistrictTiles(district) {
     creaky_floor: creakyFloor,
     shadow_cover: shadowCover,
     street,
+    sidewalk,
     extraction,
     door_open: doorOpen,
     door_closed: doorClosed,

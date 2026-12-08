@@ -93,11 +93,12 @@ export function updateHazardsSystem(hooks, dt) {
         );
         if (spotted) {
           hz.spotProgress = Math.min(1, (hz.spotProgress || 0) + dt * 1.75);
-          if (hz.spotProgress >= 1) {
+          if (hz.spotProgress >= 1 && !hz.playerLatched) {
             hz.spotProgress = 0;
+            hz.playerLatched = true;
             hz.triggerCooldown = GAME_CONFIG.security.cameraCooldownSec;
-            soundEngine.playAlarm();
             if (!floor.alarmsDisabled) {
+              soundEngine.playAlarm();
               hooks.triggerAlarm('Spotted by security camera!', px, py);
               hooks.addNotoriety(GAME_CONFIG.security.notorietyAlarmDelta, 'Captured on CCTV');
             } else {
@@ -106,6 +107,7 @@ export function updateHazardsSystem(hooks, dt) {
           }
         } else {
           hz.spotProgress = Math.max(0, (hz.spotProgress || 0) - dt * 1.4);
+          if (hz.spotProgress <= 0.05) hz.playerLatched = false;
         }
       } else {
         hz.spotProgress = Math.max(0, (hz.spotProgress || 0) - dt * 2.0);

@@ -1,10 +1,7 @@
-import { gameEventBus } from '../core/eventBus.js';
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
-import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   findWitnessToHidingEntry,
-  hasLineOfSight,
   isHidingSpotKind,
 } from '../mechanics/rules.js';
 import {
@@ -13,6 +10,7 @@ import {
   isTileWalkableForPlayer,
 } from '../world/astar.js';
 import { soundEngine } from './audio.js';
+import { updateCarriedBody } from './bodyInteractions.js';
 import {
   triggerDoorsAtPlayerPosition,
   updateFloorDoorAnimations,
@@ -63,6 +61,7 @@ export function createInitialPlayer(spawnX, spawnY, maxHp, pistolAmmoInMag, pist
     scaleY: 1,
     hasKeycard: false,
     collectedVaultKeys: [],
+    carryingBodyId: null,
     stairCooldown: 0,
     arrestProgress: 0,
     beingArrestedBy: null,
@@ -154,6 +153,7 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
   if (p.beingArrestedBy) {
     speed *= GAME_CONFIG.combat.arrestSlowMult;
   }
+  if (p.carryingBodyId) speed *= 0.64;
 
   p.vx = nx * speed;
   p.vy = ny * speed;
@@ -184,6 +184,7 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
   } else {
     p.vy = 0;
   }
+  updateCarriedBody(engine);
 
   if (isMoving) {
     p.walkDist += Math.hypot(p.vx * dt, p.vy * dt);
@@ -218,63 +219,11 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
 
   p.stairCooldown = Math.max(0, (p.stairCooldown || 0) - dt);
 
-  updateFloorDoorAnimations(floor, p, dt, (opening) => soundEngine.playDoor(opening));
-
-  // Walk-over auto-pickup for Vault Keys, Cash, and Door Keycards
-  for (const vk of floor.vaultKeyPickups || []) {
-    if (vk.collected) continue;
-    if (Math.hypot(vk.x - p.x, vk.y - p.y) <= 22) {
-      vk.collected = true;
-      if (!p.collectedVaultKeys.includes(vk.keyId)) {
-        p.collectedVaultKeys.push(vk.keyId);
-      }
-      const count = p.collectedVaultKeys.length;
-      soundEngine.playLoot();
-      engine.spawnParticles(vk.x, vk.y, 16, vk.color, 85, 3);
-      engine.addFloatText(vk.x, vk.y - 18, `${vk.shortName.toUpperCase()} (${count}/${REQUIRED_VAULT_KEYS})`, vk.color);
-      gameEventBus.emit('vault_key_found', { keyId: vk.keyId, count });
-      if (count >= REQUIRED_VAULT_KEYS) {
-        engine.setBanner('ALL 4 VAULT KEYS FOUND! Find and unlock the Primary Safe!', 3.8);
-      } else {
-        engine.setBanner(`Found ${vk.name} (${count}/${REQUIRED_VAULT_KEYS} Vault Keys).`, 2.4);
-      }
+  updateFloorDoorAnimations(floor, p, dt, (opening, x, y) => {
+    if (Math.hypot(x - p.x, y - p.y) <= TILE_SIZE * 7) {
+      soundEngine.playDoor(opening);
     }
-  }
-
-  for (const cash of floor.cashPickups) {
-    if (cash.collected) continue;
-    if (Math.hypot(cash.x - p.x, cash.y - p.y) <= 22) {
-      cash.collected = true;
-      engine.looseCashPicked += cash.value;
-      soundEngine.playCoinPickup();
-      engine.addFloatText(cash.x, cash.y - 16, `+$${cash.value}`, '#34D399');
-      engine.spawnParticles(cash.x, cash.y, 10, '#34D399', 65, 3);
-      gameEventBus.emit('loot_picked', { amount: cash.value, kind: cash.kind });
-    }
-  }
-
-  for (const kc of floor.keycardPickups) {
-    if (kc.collected) continue;
-    if (Math.hypot(kc.x - p.x, kc.y - p.y) <= 22) {
-      kc.collected = true;
-      p.hasKeycard = true;
-      soundEngine.playLoot();
-      engine.addFloatText(kc.x, kc.y - 16, 'KEYCARD ACQUIRED', '#38BDF8');
-      engine.setBanner('Security Keycard acquired: unlocks locked doors instantly.', 2.6);
-    }
-  }
-
-  // Stepping onto a staircase tile immediately loads the connected floor
-  if (p.stairCooldown <= 0 && (tile === 'stairs_up' || tile === 'stairs_down')) {
-    const st = floor.stairs.find((s) => s.tx === ptx && s.ty === pty);
-    if (st) {
-      p.stairCooldown = 0.9;
-      const landTx = st.targetLandingTx !== undefined ? st.targetLandingTx : st.targetTx;
-      const landTy = st.targetLandingTy !== undefined ? st.targetLandingTy : st.targetTy;
-      engine.switchFloor(st.targetFloor, landTx, landTy, st.targetDoorTx, st.targetDoorTy);
-      return;
-    }
-  }
+  });
 
   // Extraction is triggered deliberately by pressing [E] at the Getaway Van
 }
@@ -342,6 +291,24 @@ export function findNearbyLockedDoor(floor, player, maxDistance = 44) {
   return best;
 }
 
+export function findNearbyStair(floor, player, maxDistance = 42) {
+  let best = null;
+  let bestDistance = maxDistance;
+  for (const stair of floor.stairs) {
+    const target = {
+      x: stair.tx * TILE_SIZE + 16,
+      y: stair.ty * TILE_SIZE + 16,
+    };
+    if (!hasClearApproach(floor.tiles, player, target)) continue;
+    const distance = Math.hypot(target.x - player.x, target.y - player.y);
+    if (distance < bestDistance) {
+      best = stair;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 export function findNearbyDoor(floor, player, maxDistance = 42) {
   const ptx = Math.floor(player.x / TILE_SIZE);
   const pty = Math.floor(player.y / TILE_SIZE);
@@ -360,21 +327,6 @@ export function findNearbyDoor(floor, player, maxDistance = 42) {
         bestDist = distance;
         best = { tx, ty, tile };
       }
-    }
-  }
-  return best;
-}
-
-export function findNearbyDownedBody(floor, player, maxDistance = 38) {
-  let best = null;
-  let bestDist = maxDistance;
-  for (const enemy of floor.enemies) {
-    if (!enemy.isDown || enemy.isConcealed) continue;
-    if (!hasLineOfSight(floor.tiles, player, enemy)) continue;
-    const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-    if (distance < bestDist) {
-      bestDist = distance;
-      best = enemy;
     }
   }
   return best;

@@ -92,6 +92,15 @@ export function validateMissionMap(map) {
       floor.props.filter((p) => p.blocksMovement).map((p) => `${p.tx},${p.ty}`)
     );
     const occupiedProps = new Set(floor.props.map((p) => `${p.tx},${p.ty}`));
+    for (const prop of floor.props) {
+      if (prop.exterior) {
+        if (floor.tiles[prop.ty]?.[prop.tx] !== 'sidewalk') {
+          violations.push(
+            `Floor ${floor.code} exterior ${prop.kind} at (${prop.tx},${prop.ty}) must be placed on the sidewalk, not the road.`
+          );
+        }
+      }
+    }
 
     // 1. Sealed structure perimeter check: zero interior floor tiles may leak to exterior flood-fill
     let leakedTile = null;

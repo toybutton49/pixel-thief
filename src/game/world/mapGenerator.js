@@ -47,7 +47,7 @@ function findInteriorSpot(floor, anchor, reserved) {
 }
 
 function resolveArchetypeId(email, attempt) {
-  if (attempt === 0 && email.archetypeId) {
+  if (email.archetypeId) {
     return email.archetypeId;
   }
   const idx = Math.abs(email.seed + attempt) % BUILDING_ARCHETYPES.length;

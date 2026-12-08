@@ -1,4 +1,5 @@
 import { drawWallBox, fillTiles, isInteriorFloorTile, setTileSafe } from './floorBuilder.js';
+import { paintExteriorStreet } from './exteriorBuilder.js';
 
 /**
  * True BSP Procedural Building Architect for Robintown Heists.
@@ -9,11 +10,6 @@ import { drawWallBox, fillTiles, isInteriorFloorTile, setTileSafe } from './floo
 function randInt(rng, min, max) {
   if (max <= min) return min;
   return min + Math.floor(rng() * (max - min + 1));
-}
-
-function paintExteriorStreet(tiles) {
-  fillTiles(tiles, 0, 18, 29, 21, 'street');
-  fillTiles(tiles, 2, 19, 5, 20, 'extraction');
 }
 
 function splitLeaf(leaf, rng, minW, minH, preferHorizBias) {

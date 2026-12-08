@@ -1,8 +1,18 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
-import { TILE_SIZE } from '../data/gameData.js';
+import { TILE_SIZE, XBOX_BUTTON_LABELS } from '../data/gameData.js';
 import { VAULT_KEYS } from '../data/vaultKeys.js';
 import { castVisionRay, isHidingSpotKind } from '../mechanics/rules.js';
 import { drawArchitecturalPolish } from './renderAtmosphere.js';
+
+function interactionKey(hooks) {
+  const settings = hooks.getSettings();
+  if (hooks.getInputScheme() === 'gamepad') {
+    return XBOX_BUTTON_LABELS[settings.gamepadBindings?.interact ?? 0];
+  }
+  return (settings.keyBindings?.interact || 'KeyE')
+    .replace('Key', '')
+    .replace('Digit', '');
+}
 
 /**
  * Renders cached tile floor layer, doors, stairs, extraction van, blood decals,
@@ -141,7 +151,7 @@ export function drawStairsAndVan(ctx, sprites, map, floor, hooks, view, elapsed)
         ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#34D399';
-        const keyTxt = view.inputScheme === 'gamepad' ? 'A' : 'E';
+        const keyTxt = interactionKey(hooks);
         ctx.fillText(`PRESS [${keyTxt}] TO EXFIL`, (ex.tx + 2) * TILE_SIZE, ex.ty * TILE_SIZE - 5);
       }
     }
@@ -327,7 +337,7 @@ export function drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, el
         ctx.fillRect(ix + 11, iy + 13, 3, 3);
         ctx.fillRect(ix + 18, iy + 13, 3, 3);
 
-        const keyTxt = view.inputScheme === 'gamepad' ? 'A' : 'E';
+        const keyTxt = interactionKey(hooks);
         ctx.fillStyle = '#090D16';
         ctx.fillRect(ix + 2, iy - 15, 28, 12);
         ctx.font = 'bold 7px "Silkscreen", monospace';
@@ -361,7 +371,7 @@ export function drawInteractablesAndPickups(ctx, sprites, floor, hooks, view, el
     }
 
     if (!player.isHiddenInCabinet && nearbyInteract && nearbyInteract.id === item.id) {
-      const keyTxt = view.inputScheme === 'gamepad' ? 'A' : 'E';
+      const keyTxt = interactionKey(hooks);
       ctx.fillStyle = '#140C08';
       ctx.fillRect(ix + 8, iy - 15, 16, 13);
       ctx.fillStyle = isHideSpot ? '#38BDF8' : '#F0AB26';

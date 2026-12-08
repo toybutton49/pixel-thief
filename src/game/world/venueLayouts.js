@@ -4,16 +4,12 @@ import {
   fillTiles,
   setTileSafe,
 } from './floorBuilder.js';
+import { paintExteriorStreet } from './exteriorBuilder.js';
 
 /**
  * Additional procedural Robintown venue layouts:
  * High-Street Storefront, Clockwork Pawnshop, and Harbor Cargo Docks.
  */
-
-function paintExteriorStreet(tiles) {
-  fillTiles(tiles, 0, 18, 29, 21, 'street');
-  fillTiles(tiles, 2, 19, 5, 20, 'extraction');
-}
 
 export function buildHighStreetStorefront(tiles, isGround, base, accent, rng) {
   // Wide front retail showroom + rear stockroom + east manager office

@@ -71,6 +71,7 @@ const embeddedPixelArt = [
   'tiles/floor_vault.svg',
   'tiles/floor_wood.svg',
   'tiles/wall.svg',
+  'tiles/sidewalk.svg',
 ];
 for (const relativePath of embeddedPixelArt) {
   const assetPath = path.join(root, 'public', 'assets', 'pixel', relativePath);

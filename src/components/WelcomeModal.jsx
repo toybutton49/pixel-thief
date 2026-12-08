@@ -59,7 +59,7 @@ export function WelcomeModal({ onClose, onLoadIn }) {
           </div>
           <p className="text-xs text-[#334155] leading-relaxed">
             Find <strong>four color-coded vault keys</strong> scattered across the building, then
-            reach the target safe. Walk over keys and loose cash to collect them. Open the safe
+            reach the target safe. Press Interact when close to keys and loose cash. Open the safe
             once all four keys are in hand, then return to the getaway van.
           </p>
         </div>
@@ -70,7 +70,7 @@ export function WelcomeModal({ onClose, onLoadIn }) {
               <Sparkles className="w-4 h-4" />
               Controls
             </div>
-            <p><strong>WASD</strong> Move; walk over loot, keys, and stairs to use them</p>
+            <p><strong>WASD</strong> Move; use the shown Interact cue for loot, keys, and stairs</p>
             <p><strong>Shift</strong> Sprint | <strong>C</strong> Crouch | <strong>E</strong> Interact</p>
             <p><strong>1-4</strong> Select tool | <strong>Q</strong> Use tool | <strong>F</strong> Attack</p>
             <p><strong>H</strong> Draw/holster | <strong>R</strong> Reload</p>

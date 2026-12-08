@@ -113,7 +113,7 @@ export function updateFloorDoorAnimations(floor, player, dt, playSoundFn) {
     );
 
     if (playerNear || npcNear) {
-      if (anim.target === 0 && playSoundFn) playSoundFn(true);
+      if (anim.target === 0 && playSoundFn) playSoundFn(true, cx, cy);
       anim.target = 1;
       anim.closeTimer = 0.28;
       floor.tiles[ty][tx] = 'door_open';
@@ -121,7 +121,7 @@ export function updateFloorDoorAnimations(floor, player, dt, playSoundFn) {
       anim.closeTimer -= dt;
       if (anim.closeTimer <= 0) {
         anim.target = 0;
-        if (playSoundFn) playSoundFn(false);
+        if (playSoundFn) playSoundFn(false, cx, cy);
       }
     }
 
@@ -178,6 +178,6 @@ function openDoorTile(floor, tx, ty, playSoundFn) {
     prev.autoClose = true;
   }
   floor.tiles[ty][tx] = 'door_open';
-  if (wasClosed && playSoundFn) playSoundFn(true);
+  if (wasClosed && playSoundFn) playSoundFn(true, tx * TILE_SIZE + 16, ty * TILE_SIZE + 16);
   return wasClosed;
 }

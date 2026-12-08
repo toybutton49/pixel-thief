@@ -19,6 +19,7 @@ import { findNearbyInteractable } from '../../src/game/engine/simPlayer.js';
 import { HeistSimulationEngine } from '../../src/game/engine/simulation.js';
 import { generateMissionMap } from '../../src/game/world/mapGenerator.js';
 import { validateMissionMap } from '../../src/game/world/mapValidator.js';
+import { updateHazardsSystem } from '../../src/game/engine/hazardSystem.js';
 import {
   isBlockingProp,
   isFloorTileBlocked,
@@ -110,6 +111,11 @@ test('Body concealment permanently occupies a hiding place', () => {
     tiles: Array.from({ length: 4 }, () => Array(4).fill('floor_wood')),
     interactables: [cabinet],
     enemies: [body],
+    cashPickups: [],
+    keycardPickups: [],
+    vaultKeyPickups: [],
+    hazards: [],
+    stairs: [],
     bloodDecals: [],
     blackoutTimer: 0,
     doorAnims: {},
@@ -136,6 +142,8 @@ test('Body concealment permanently occupies a hiding place', () => {
   };
 
   handlePrimaryInteract(engine);
+  assert.equal(player.carryingBodyId, body.id);
+  handlePrimaryInteract(engine);
   assert.equal(body.isConcealed, true);
   assert.equal(cabinet.containsBody, true);
   toggleHidingSpot(engine, cabinet);
@@ -149,7 +157,13 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
     assert.equal(validateMissionMap(map).valid, true);
     for (const floor of map.floors) {
       const occupied = new Set();
-      for (const prop of floor.props) occupied.add(`${prop.tx},${prop.ty}`);
+      for (const prop of floor.props) {
+        occupied.add(`${prop.tx},${prop.ty}`);
+        if (prop.exterior) {
+          assert.equal(floor.tiles[prop.ty]?.[prop.tx], 'sidewalk');
+          assert.equal(isBlockingProp(prop), false);
+        }
+      }
       for (const item of floor.interactables) {
         assert.equal(occupied.has(`${item.tx},${item.ty}`), false);
         if (item.kind === 'hiding_curtain') {
@@ -173,7 +187,7 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
 
 test('Furniture silhouettes are solid and cannot be walked through', () => {
   for (const kind of ['desk', 'bookshelf', 'cabinet', 'plant', 'lamp', 'sofa']) {
-    assert.equal(isBlockingProp({ kind, blocksMovement: kind === 'cabinet' }), true);
+    assert.equal(isBlockingProp({ kind }), true);
   }
   const floor = {
     props: [{ tx: 2, ty: 2, kind: 'desk' }],
@@ -181,6 +195,58 @@ test('Furniture silhouettes are solid and cannot be walked through', () => {
   };
   assert.equal(isFloorTileBlocked(floor, 2, 2), true);
   assert.equal(isFloorTileBlocked(floor, 3, 3), true);
+  assert.equal(
+    isBlockingProp({ kind: 'lamp', blocksMovement: false, exterior: true }),
+    false
+  );
+});
+
+test('Continuous camera exposure raises one alarm per visit', () => {
+  let alarmCount = 0;
+  const floor = {
+    blackoutTimer: 0,
+    tiles: Array.from({ length: 3 }, () => Array(5).fill('floor_wood')),
+    alarmsDisabled: false,
+    hazards: [{
+      kind: 'camera',
+      tx: 0,
+      ty: 1,
+      angle: 0,
+      baseAngle: 0,
+      sweepArc: 0,
+      range: 120,
+      phase: 0,
+      active: true,
+      disabledTimer: 0,
+      triggerCooldown: 0,
+      spotProgress: 0,
+      lensX: 16,
+      lensY: 48,
+    }],
+  };
+  const player = { x: 80, y: 48, inSmoke: false, isHiddenInCabinet: false };
+  const hooks = {
+    getCurrentFloor: () => floor,
+    getPlayer: () => player,
+    getMode: () => 'playing',
+    getElapsedTime: () => 0,
+    getSkillMods: () => ({ enemyNoticeDistMult: 1 }),
+    addNotoriety() {},
+    addFloatText() {},
+    setBanner() {},
+    damagePlayer() {},
+    emitNoise() {},
+    triggerAlarm() { alarmCount++; },
+  };
+  updateHazardsSystem(hooks, 0.65);
+  assert.equal(alarmCount, 1);
+  updateHazardsSystem(hooks, 6);
+  assert.equal(alarmCount, 1);
+  player.x = 500;
+  updateHazardsSystem(hooks, 1);
+  player.x = 80;
+  updateHazardsSystem(hooks, 0.65);
+  assert.equal(alarmCount, 2);
 });
 
 test('All primary completion paths require four Vault Keys', () => {
