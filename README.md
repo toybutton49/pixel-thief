@@ -210,6 +210,56 @@ GitHub Release, and uploads `PixelThief-*-Windows-x64.exe` as its download
 asset. A manual workflow run stores a temporary Actions artifact instead of
 publishing the public download.
 
+### Sign the Windows executable
+
+Code signing reduces Windows SmartScreen warnings and lets players verify that
+the published executable came from the configured publisher. A Windows
+code-signing certificate must be issued by a public certificate authority to
+you or your business; a self-signed certificate is useful only for local
+testing and will not establish public trust.
+
+After obtaining a password-protected PFX certificate:
+
+1. Convert the PFX to Base64 on a secure workstation:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\secure\pixel-thief.pfx')) |
+     Set-Content pixel-thief.pfx.base64
+   ```
+
+2. In the GitHub repository, open **Settings > Secrets and variables >
+   Actions > New repository secret** and add:
+   - `WINDOWS_CODESIGN_CERT_BASE64`: the contents of
+     `pixel-thief.pfx.base64`
+   - `WINDOWS_CODESIGN_CERT_PASSWORD`: the PFX password
+
+3. Delete the temporary `.base64` file from the workstation, and never commit
+   the PFX or its password.
+
+4. Run the tagged release workflow again. The workflow imports the certificate
+   only for that build, signs the portable executable through `electron-builder`,
+   verifies that its Authenticode status is `Valid`, and then publishes it.
+
+For a local signed build, keep the PFX outside the repository and set the
+electron-builder signing variables only for the current PowerShell session:
+
+```powershell
+$env:CSC_LINK = 'C:\secure\pixel-thief.pfx'
+$env:CSC_KEY_PASSWORD = 'your-pfx-password'
+npm run electron:portable
+Remove-Item Env:CSC_LINK
+Remove-Item Env:CSC_KEY_PASSWORD
+```
+
+Verify the resulting executable with:
+
+```powershell
+Get-AuthenticodeSignature .\release\PixelThief-*-Windows-x64.exe
+```
+
+Signing helps establish publisher identity, but Microsoft SmartScreen may still
+build reputation for a new certificate over time.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Please include tests and a screenshot or
