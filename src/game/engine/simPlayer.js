@@ -4,9 +4,14 @@ import { TILE_SIZE } from '../data/gameData.js';
 import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   findWitnessToHidingEntry,
+  hasLineOfSight,
   isHidingSpotKind,
 } from '../mechanics/rules.js';
-import { isFloorTileBlocked, isTileWalkableForPlayer } from '../world/astar.js';
+import {
+  isFloorTileBlocked,
+  isTileOpaque,
+  isTileWalkableForPlayer,
+} from '../world/astar.js';
 import { soundEngine } from './audio.js';
 import {
   triggerDoorsAtPlayerPosition,
@@ -278,6 +283,21 @@ export function getInteractionRadius(engine) {
   return engine.settings?.interactionAssist === false ? 42 : 54;
 }
 
+function hasClearApproach(tiles, from, target) {
+  const targetTx = Math.floor(target.x / TILE_SIZE);
+  const targetTy = Math.floor(target.y / TILE_SIZE);
+  const distance = Math.hypot(target.x - from.x, target.y - from.y);
+  const steps = Math.max(2, Math.ceil(distance / 4));
+  for (let index = 1; index < steps; index++) {
+    const ratio = index / steps;
+    const tx = Math.floor((from.x + (target.x - from.x) * ratio) / TILE_SIZE);
+    const ty = Math.floor((from.y + (target.y - from.y) * ratio) / TILE_SIZE);
+    if (tx === targetTx && ty === targetTy) continue;
+    if (isTileOpaque(tiles[ty]?.[tx])) return false;
+  }
+  return true;
+}
+
 export function findNearbyInteractable(floor, player, maxDistance = 42) {
   let best = null;
   let bestDist = maxDistance;
@@ -285,52 +305,15 @@ export function findNearbyInteractable(floor, player, maxDistance = 42) {
     const isHide = isHidingSpotKind(item.kind);
     if (item.completed && !isHide) continue;
     if (item.kind === 'locked_door') continue;
-    const d = Math.hypot(item.tx * TILE_SIZE + 16 - player.x, item.ty * TILE_SIZE + 16 - player.y);
+    const target = {
+      x: item.tx * TILE_SIZE + 16,
+      y: item.ty * TILE_SIZE + 16,
+    };
+    if (!hasClearApproach(floor.tiles, player, target)) continue;
+    const d = Math.hypot(target.x - player.x, target.y - player.y);
     if (d < bestDist) {
       bestDist = d;
       best = item;
-    }
-  }
-  return best;
-}
-
-export function findNearbyCash(floor, player) {
-  let best = null;
-  let bestDist = 36;
-  for (const cash of floor.cashPickups) {
-    if (cash.collected) continue;
-    const d = Math.hypot(cash.x - player.x, cash.y - player.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = cash;
-    }
-  }
-  return best;
-}
-
-export function findNearbyKeycard(floor, player) {
-  let best = null;
-  let bestDist = 36;
-  for (const kc of floor.keycardPickups) {
-    if (kc.collected) continue;
-    const d = Math.hypot(kc.x - player.x, kc.y - player.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = kc;
-    }
-  }
-  return best;
-}
-
-export function findNearbyVaultKey(floor, player) {
-  let best = null;
-  let bestDist = 38;
-  for (const vk of floor.vaultKeyPickups || []) {
-    if (vk.collected) continue;
-    const d = Math.hypot(vk.x - player.x, vk.y - player.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = vk;
     }
   }
   return best;
@@ -346,7 +329,9 @@ export function findNearbyLockedDoor(floor, player, maxDistance = 44) {
       const tx = ptx + dx;
       const ty = pty + dy;
       if (floor.tiles[ty]?.[tx] === 'door_locked') {
-        const d = Math.hypot(tx * TILE_SIZE + 16 - player.x, ty * TILE_SIZE + 16 - player.y);
+        const target = { x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 16 };
+        if (!hasClearApproach(floor.tiles, player, target)) continue;
+        const d = Math.hypot(target.x - player.x, target.y - player.y);
         if (d < bestDist) {
           bestDist = d;
           best = { tx, ty };
@@ -368,7 +353,9 @@ export function findNearbyDoor(floor, player, maxDistance = 42) {
       const ty = pty + dy;
       const tile = floor.tiles[ty]?.[tx];
       if (tile !== 'door_open' && tile !== 'door_closed') continue;
-      const distance = Math.hypot(tx * TILE_SIZE + 16 - player.x, ty * TILE_SIZE + 16 - player.y);
+      const target = { x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 16 };
+      if (!hasClearApproach(floor.tiles, player, target)) continue;
+      const distance = Math.hypot(target.x - player.x, target.y - player.y);
       if (distance < bestDist) {
         bestDist = distance;
         best = { tx, ty, tile };
@@ -383,6 +370,7 @@ export function findNearbyDownedBody(floor, player, maxDistance = 38) {
   let bestDist = maxDistance;
   for (const enemy of floor.enemies) {
     if (!enemy.isDown || enemy.isConcealed) continue;
+    if (!hasLineOfSight(floor.tiles, player, enemy)) continue;
     const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
     if (distance < bestDist) {
       bestDist = distance;

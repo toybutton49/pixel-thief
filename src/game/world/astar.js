@@ -48,7 +48,11 @@ const SOLID_PROP_KINDS = new Set([
 ]);
 
 export function isBlockingProp(prop) {
-  return Boolean(prop && (prop.blocksMovement || SOLID_PROP_KINDS.has(prop.kind)));
+  return Boolean(
+    prop &&
+      !prop.broken &&
+      (prop.blocksMovement || SOLID_PROP_KINDS.has(prop.kind))
+  );
 }
 
 export function isFloorTileBlocked(floor, tx, ty) {

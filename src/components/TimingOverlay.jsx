@@ -9,7 +9,12 @@ export function TimingOverlay({ challenge, onHit, onCancel, interactKey }) {
   const cursorPct = challenge.cursorPos * 100;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Timing Challenge"
+    >
       <div className="brass-frame max-w-md w-full p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

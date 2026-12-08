@@ -73,10 +73,25 @@ test('Mission checkpoints round-trip and discard malformed storage', async () =>
     format: 'pixel_thief_save_v1',
     savedAt: new Date().toISOString(),
     saveKind: 'manual',
-    email: { id: 'job' },
-    map: { floors: [{ index: 0 }] },
+    email: {
+      id: 'job',
+      missionId: 'mission_job',
+      seed: 1,
+      district: 'suburbs',
+    },
+    map: {
+      floors: [{
+        index: 0,
+        tiles: [['floor_wood']],
+        interactables: [],
+        props: [],
+        enemies: [],
+        hazards: [],
+        stairs: [],
+      }],
+    },
     floorIndex: 0,
-    player: { x: 16, y: 16 },
+    player: { x: 16, y: 16, hp: 45, maxHp: 45 },
     settings: {
       ...DEFAULT_SETTINGS,
       controlPrompts: 'gamepad',
@@ -88,6 +103,43 @@ test('Mission checkpoints round-trip and discard malformed storage', async () =>
   assert.equal(saves.loadMissionCheckpoint().saveKind, 'manual');
   assert.equal(saves.loadMissionCheckpoint().settings.controlPrompts, 'gamepad');
   storage.values.set('pixel_thief_robintown_checkpoint_v1', '{bad');
+  assert.equal(saves.loadMissionCheckpoint(), null);
+  delete globalThis.window;
+});
+
+test('Malformed save structures are rejected or normalized safely', async () => {
+  const storage = new MemoryStorage();
+  globalThis.window = { localStorage: storage };
+  const saves = await import('../../src/game/data/saveManager.js?validation-test=1');
+  const base = createInitialProgression();
+  const career = saves.parseSaveFile(
+    JSON.stringify({
+      format: 'pixel_thief_save_v1',
+      slot_index: 1,
+      progression: { ...base, cash: 'oops', emails: [{}] },
+      settings: {},
+    })
+  );
+  assert.equal(career.ok, true);
+  assert.equal(career.data.progression.cash, base.cash);
+  assert.equal(career.data.progression.emails.length > 0, true);
+  assert.equal(
+    ['suburbs', 'financial', 'citadel'].includes(
+      career.data.progression.emails[0].district
+    ),
+    true
+  );
+
+  storage.values.set(
+    'pixel_thief_robintown_checkpoint_v1',
+    JSON.stringify({
+      format: 'pixel_thief_save_v1',
+      email: {},
+      map: {},
+      floorIndex: 0,
+      player: {},
+    })
+  );
   assert.equal(saves.loadMissionCheckpoint(), null);
   delete globalThis.window;
 });

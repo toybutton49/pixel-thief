@@ -6,10 +6,7 @@ import {
   getNoiseWaveColor,
 } from '../mechanics/rules.js';
 import {
-  findNearbyCash,
   findNearbyInteractable,
-  findNearbyKeycard,
-  findNearbyVaultKey,
   flushPlayerFromCover,
 } from './simPlayer.js';
 
@@ -65,9 +62,6 @@ export function createSubsystemHooks(engine) {
         engine.player,
         engine.settings.interactionAssist === false ? 42 : 54
       ),
-    findNearbyCash: () => findNearbyCash(engine.getCurrentFloor(), engine.player),
-    findNearbyKeycard: () => findNearbyKeycard(engine.getCurrentFloor(), engine.player),
-    findNearbyVaultKey: () => findNearbyVaultKey(engine.getCurrentFloor(), engine.player),
     flushPlayerFromCover: (name) => flushPlayerFromCover(engine, name),
     recordUniqueAlert: (id, kind) => engine.recordUniqueAlert(id, kind),
     addFloatText: (x, y, text, color) => engine.addFloatText(x, y, text, color),

@@ -48,7 +48,12 @@ function swapBinding(current, action, nextValue) {
 
 export function SettingsModal({ settings, onChange, onClose }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Settings"
+    >
       <div className="parchment-panel max-w-3xl w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b-2 border-[#475569] pb-2.5">
           <div className="flex items-center gap-2">

@@ -10,6 +10,9 @@ export function WelcomeModal({ onClose, onLoadIn }) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
       role="dialog"
       aria-modal="true"
+      aria-label="Field Guide"
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="welcome-briefing-title"
     >
       <div className="parchment-panel max-w-xl w-full p-5 sm:p-6 space-y-4">

@@ -10,8 +10,12 @@ import {
   emitNoiseEvent,
   spawnBurstParticles,
 } from '../../src/game/engine/simHelpers.js';
-import { handlePrimaryInteract } from '../../src/game/engine/simInteract.js';
+import {
+  handlePrimaryInteract,
+  resolveCompletedInteractable,
+} from '../../src/game/engine/simInteract.js';
 import { toggleHidingSpot } from '../../src/game/engine/simPlayer.js';
+import { findNearbyInteractable } from '../../src/game/engine/simPlayer.js';
 import { HeistSimulationEngine } from '../../src/game/engine/simulation.js';
 import { generateMissionMap } from '../../src/game/world/mapGenerator.js';
 import { validateMissionMap } from '../../src/game/world/mapValidator.js';
@@ -177,6 +181,84 @@ test('Furniture silhouettes are solid and cannot be walked through', () => {
   };
   assert.equal(isFloorTileBlocked(floor, 2, 2), true);
   assert.equal(isFloorTileBlocked(floor, 3, 3), true);
+});
+
+test('All primary completion paths require four Vault Keys', () => {
+  const primary = {
+    id: 'primary',
+    kind: 'loot_case',
+    tx: 1,
+    ty: 1,
+    label: 'Test Target',
+    value: 400,
+    isPrimary: true,
+    completed: false,
+  };
+  const floor = {
+    interactables: [primary],
+    enemies: [],
+    blackoutTimer: 0,
+  };
+  const engine = {
+    player: { collectedVaultKeys: [] },
+    getCurrentFloor: () => floor,
+    setBanner() {},
+    telemetry: {},
+    addFloatText() {},
+  };
+  assert.equal(resolveCompletedInteractable(engine, primary), false);
+  assert.equal(primary.completed, false);
+  assert.equal(engine.carriedLoot, undefined);
+});
+
+test('Interactions do not reach through opaque walls', () => {
+  const floor = {
+    tiles: [
+      ['floor_wood', 'wall', 'floor_wood'],
+      ['floor_wood', 'wall', 'floor_wood'],
+      ['floor_wood', 'wall', 'floor_wood'],
+    ],
+    interactables: [
+      {
+        id: 'safe',
+        kind: 'safe',
+        tx: 2,
+        ty: 1,
+        completed: false,
+      },
+    ],
+  };
+  const player = { x: 16, y: 48 };
+  assert.equal(findNearbyInteractable(floor, player, 54), null);
+});
+
+test('Restored repeat checkpoints preserve reduced XP classification', () => {
+  const progression = createInitialProgression();
+  progression.goals.completedMissionSeeds = [727];
+  const engine = {
+    currentEmail: { ...progression.emails[0], seed: 727 },
+    map: generateMissionMap({
+      ...progression.emails[0],
+      seed: 727,
+    }),
+    floorIndex: 0,
+    player: { x: 16, y: 16 },
+    equippedLoadout: [...progression.equippedLoadout],
+    gadgetCounts: { ...progression.gadgetStock },
+    telemetry: {},
+    intelOwned: new Set(),
+    seenAlertIds: new Set(),
+    decoys: [],
+    smokes: [],
+  };
+  const checkpoint = createMissionSnapshot(engine, 'manual');
+  const restored = {
+    renderer: { invalidateCache() {} },
+    setBanner() {},
+    pushHud() {},
+  };
+  restoreMissionSnapshot(restored, checkpoint, progression);
+  assert.equal(restored.isRepeatSeed, true);
 });
 
 test('Transient VFX remain bounded during repeated loud actions', () => {

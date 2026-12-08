@@ -84,7 +84,9 @@ export function getLastSaveStatus() {
 
 function sanitizeLoadedProgression(raw) {
   const base = createInitialProgression();
-  const safeRaw = raw || {};
+  const safeRaw = raw && typeof raw === 'object' ? raw : {};
+  const numberOr = (value, fallback, min = 0) =>
+    Number.isFinite(value) && value >= min ? value : fallback;
   const mergedGoals = {
     ...base.goals,
     ...(safeRaw.goals || {}),
@@ -92,12 +94,17 @@ function sanitizeLoadedProgression(raw) {
       ? safeRaw.goals.completedMissionSeeds.filter((n) => typeof n === 'number')
       : base.goals.completedMissionSeeds,
   };
-  const overallScore =
-    typeof safeRaw.overallMadmanScore === 'number'
-      ? safeRaw.overallMadmanScore
-      : typeof safeRaw.overallGhostScore === 'number'
+  const overallScore = Math.max(
+    0,
+    Math.min(
+      100,
+      typeof safeRaw.overallMadmanScore === 'number'
+        ? safeRaw.overallMadmanScore
+        : typeof safeRaw.overallGhostScore === 'number'
         ? safeRaw.overallGhostScore
-        : base.overallMadmanScore;
+        : base.overallMadmanScore
+    )
+  );
   const historyCount =
     typeof safeRaw.madmanHistoryCount === 'number'
       ? safeRaw.madmanHistoryCount
@@ -126,27 +133,60 @@ function sanitizeLoadedProgression(raw) {
     completedDistricts: Array.isArray(safeRaw.completedDistricts)
       ? safeRaw.completedDistricts
       : base.completedDistricts,
-    emails: Array.isArray(safeRaw.emails) && safeRaw.emails.length > 0 ? safeRaw.emails : base.emails,
-    purchasedIntel: safeRaw.purchasedIntel || {},
+    cash: numberOr(safeRaw.cash, base.cash),
+    totalEarned: numberOr(safeRaw.totalEarned, base.totalEarned),
+    xp: numberOr(safeRaw.xp, base.xp),
+    ammoReserve: numberOr(safeRaw.ammoReserve, base.ammoReserve),
+    heistsCompleted: numberOr(safeRaw.heistsCompleted, base.heistsCompleted),
+    heistsFailed: numberOr(safeRaw.heistsFailed, base.heistsFailed),
+    emails:
+      Array.isArray(safeRaw.emails) &&
+      safeRaw.emails.length > 0 &&
+      safeRaw.emails.every(isValidStoredEmail)
+        ? safeRaw.emails
+        : base.emails,
+    purchasedIntel:
+      safeRaw.purchasedIntel && typeof safeRaw.purchasedIntel === 'object'
+        ? safeRaw.purchasedIntel
+        : {},
     goals: mergedGoals,
   };
 }
 
+function isValidStoredEmail(email) {
+  return Boolean(
+    email &&
+      typeof email === 'object' &&
+      typeof email.id === 'string' &&
+      typeof email.missionId === 'string' &&
+      typeof email.seed === 'number' &&
+      typeof email.district === 'string' &&
+      ['suburbs', 'financial', 'citadel'].includes(email.district)
+  );
+}
+
 function sanitizeLoadedSettings(raw) {
+  const safeRaw = raw && typeof raw === 'object' ? raw : {};
   return {
     ...DEFAULT_SETTINGS,
-    ...(raw || {}),
+    ...safeRaw,
     keyBindings: {
       ...DEFAULT_SETTINGS.keyBindings,
-      ...(raw?.keyBindings || {}),
+      ...(safeRaw.keyBindings && typeof safeRaw.keyBindings === 'object'
+        ? safeRaw.keyBindings
+        : {}),
     },
     gamepadBindings: {
       ...DEFAULT_SETTINGS.gamepadBindings,
-      ...(raw?.gamepadBindings || {}),
+      ...(safeRaw.gamepadBindings && typeof safeRaw.gamepadBindings === 'object'
+        ? safeRaw.gamepadBindings
+        : {}),
     },
     mouseBindings: {
       ...DEFAULT_SETTINGS.mouseBindings,
-      ...(raw?.mouseBindings || {}),
+      ...(safeRaw.mouseBindings && typeof safeRaw.mouseBindings === 'object'
+        ? safeRaw.mouseBindings
+        : {}),
     },
   };
 }
@@ -305,12 +345,39 @@ export function loadMissionCheckpoint() {
       !checkpoint ||
       checkpoint.format !== SAVE_FORMAT_VERSION ||
       !checkpoint.email ||
-      !checkpoint.map ||
-      !checkpoint.player
+      !Array.isArray(checkpoint.map?.floors) ||
+      checkpoint.map.floors.length === 0 ||
+      !checkpoint.map.floors.every(isValidFloorSnapshot) ||
+      !Number.isInteger(checkpoint.floorIndex) ||
+      checkpoint.floorIndex < 0 ||
+      checkpoint.floorIndex >= checkpoint.map.floors.length ||
+      !checkpoint.player ||
+      !Number.isFinite(checkpoint.player.x) ||
+      !Number.isFinite(checkpoint.player.y) ||
+      !Number.isFinite(checkpoint.player.hp) ||
+      !Number.isFinite(checkpoint.player.maxHp) ||
+      !isValidStoredEmail(checkpoint.email)
     ) {
       return null;
     }
-    return checkpoint;
+
+    function isValidFloorSnapshot(floor) {
+      return Boolean(
+        floor &&
+          Array.isArray(floor.tiles) &&
+          floor.tiles.length > 0 &&
+          Array.isArray(floor.tiles[0]) &&
+          Array.isArray(floor.interactables) &&
+          Array.isArray(floor.props) &&
+          Array.isArray(floor.enemies) &&
+          Array.isArray(floor.hazards) &&
+          Array.isArray(floor.stairs)
+      );
+    }
+    return {
+      ...checkpoint,
+      settings: sanitizeLoadedSettings(checkpoint.settings),
+    };
   } catch {
     return null;
   }

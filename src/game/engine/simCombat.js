@@ -134,6 +134,7 @@ function performMeleeStrike(engine) {
     );
     if (breakable) {
       breakable.broken = true;
+      floor.navigationTiles = null;
       soundEngine.playGlassBreak();
       engine.emitNoise(
         breakable.tx * TILE_SIZE + 16,
@@ -321,6 +322,7 @@ function executeBreachCharge(engine) {
         const d = Math.hypot(tx * TILE_SIZE + 16 - p.x, ty * TILE_SIZE + 16 - p.y);
         if (d <= radius) {
           floor.tiles[ty][tx] = 'door_open';
+          floor.navigationTiles = null;
           breached++;
         }
       }

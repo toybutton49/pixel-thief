@@ -10,7 +10,12 @@ export function PauseModal({
   onSaveAndReturn,
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Game Paused"
+    >
       <div className="brass-frame max-w-sm w-full p-6 space-y-4 text-center">
         <h2 className="font-[var(--font-display)] text-2xl text-[#A78BFA]">PAUSED</h2>
         <p className="text-xs text-[#CBD5E1]">
@@ -81,7 +86,12 @@ export function MissionAnalysisModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mission Analysis"
+    >
       <div className="parchment-panel max-w-2xl w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3 border-b-2 border-[#475569] pb-3">
           <div>

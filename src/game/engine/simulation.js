@@ -97,6 +97,7 @@ export class HeistSimulationEngine {
     this.currentEmail = null;
     this.lastCheckpointAt = null;
     this.lastCheckpointKind = null;
+    this.uiInputOnly = false;
     this.overviewMapOpen = false;
 
     this.input = createInputController(this);
@@ -395,6 +396,7 @@ export class HeistSimulationEngine {
   getHudSnapshot() { return buildHudSnapshot(this); }
   pushHud() { if (this.callbacks.onHudUpdate) this.callbacks.onHudUpdate(buildHudSnapshot(this)); }
   setBackgroundSuspended(suspended) { this.backgroundSuspended = Boolean(suspended); if (!this.backgroundSuspended) this.lastFrameTs = 0; }
+  setUiInputOnly(enabled) { this.uiInputOnly = Boolean(enabled); }
 
   startLoop() {
     const tick = (ts) => {

@@ -56,13 +56,19 @@ export default function App() {
     engineRef.current = engine;
     if (import.meta.env.DEV) window.__ptEngine = engine;
     if (missionCheckpoint) {
-      if (missionCheckpoint.settings) game.updateSettings(missionCheckpoint.settings);
-      const restored = engine.restoreMissionCheckpoint(missionCheckpoint, game.progression);
-      if (restored) {
-        setActiveEmail(missionCheckpoint.email);
-        setScreen('heist');
-        if (!game.progression.seenWelcome) game.dismissWelcome();
-      } else {
+      let restored = false;
+      try {
+        if (missionCheckpoint.settings) game.updateSettings(missionCheckpoint.settings);
+        restored = engine.restoreMissionCheckpoint(missionCheckpoint, game.progression);
+        if (restored) {
+          setActiveEmail(missionCheckpoint.email);
+          setScreen('heist');
+          if (!game.progression.seenWelcome) game.dismissWelcome();
+        }
+      } catch {
+        // Invalid or legacy checkpoints are discarded without blocking a fresh career.
+      }
+      if (!restored) {
         deleteMissionCheckpoint();
         setMissionCheckpoint(null);
       }
@@ -91,13 +97,16 @@ export default function App() {
   useEffect(() => {
     const updateSuspension = () => {
       if (engineRef.current) {
-        engineRef.current.setBackgroundSuspended(screen === 'safehouse' || document.hidden);
+        engineRef.current.setUiInputOnly(settingsOpen);
+        engineRef.current.setBackgroundSuspended(
+          screen === 'safehouse' || settingsOpen || document.hidden
+        );
       }
     };
     updateSuspension();
     document.addEventListener('visibilitychange', updateSuspension);
     return () => document.removeEventListener('visibilitychange', updateSuspension);
-  }, [screen]);
+  }, [screen, settingsOpen]);
 
   useEffect(() => {
     let state = screen;
@@ -152,11 +161,16 @@ export default function App() {
 
   const resumeHeist = useCallback(() => {
     if (!missionCheckpoint || !engineRef.current) return;
-    if (missionCheckpoint.settings) game.updateSettings(missionCheckpoint.settings);
-    const restored = engineRef.current.restoreMissionCheckpoint(
-      missionCheckpoint,
-      game.progression
-    );
+    let restored = false;
+    try {
+      if (missionCheckpoint.settings) game.updateSettings(missionCheckpoint.settings);
+      restored = engineRef.current.restoreMissionCheckpoint(
+        missionCheckpoint,
+        game.progression
+      );
+    } catch {
+      restored = false;
+    }
     if (!restored) {
       deleteMissionCheckpoint();
       setMissionCheckpoint(null);

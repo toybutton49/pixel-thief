@@ -19,6 +19,13 @@ import {
   toggleHidingSpot,
 } from './simPlayer.js';
 
+function hasLockpick(engine) {
+  return (
+    engine.equippedLoadout.includes('lockpick') &&
+    (engine.gadgetCounts.lockpick || 0) > 0
+  );
+}
+
 /**
  * Context interaction prompts, [E] main interact flow, Break the Safe 4-key gating,
  * Lockpick Rig gating, and Precision Timing Lock execution.
@@ -55,10 +62,10 @@ export function buildContextPrompt(engine) {
     if (p.hasKeycard) {
       return `[${key}] Swipe Keycard (Unlock Door)`;
     }
-    const hasRig = (engine.gadgetCounts.lockpick || 0) > 0;
+    const hasRig = hasLockpick(engine);
     return hasRig
       ? `[${key}] Pick Locked Door (Lockpick Rig)`
-      : 'Locked Door (Requires Lockpick Rig or Keycard)';
+      : 'Locked Door (Equip Lockpick Rig or find Keycard)';
   }
 
   const item = findNearbyInteractable(floor, p, getInteractionRadius(engine));
@@ -80,7 +87,7 @@ export function buildContextPrompt(engine) {
     if (item.isPrimary && p.collectedVaultKeys.length < REQUIRED_VAULT_KEYS) {
       return `Safe Locked: Need 4 Vault Keys (${p.collectedVaultKeys.length}/${REQUIRED_VAULT_KEYS})`;
     }
-    if (item.requiresTool === 'lockpick' && (engine.gadgetCounts.lockpick || 0) <= 0) {
+    if (item.requiresTool === 'lockpick' && !hasLockpick(engine)) {
       return `${item.label} (Requires Lockpick Rig)`;
     }
     if (item.isPrimary) {
@@ -121,16 +128,18 @@ export function handlePrimaryInteract(engine) {
   if (lockedDoor) {
     if (p.hasKeycard) {
       floor.tiles[lockedDoor.ty][lockedDoor.tx] = 'door_open';
+      floor.navigationTiles = null;
       soundEngine.playPinClear();
       engine.addFloatText(lockedDoor.tx * TILE_SIZE + 16, lockedDoor.ty * TILE_SIZE, 'KEYCARD UNLOCKED', '#38BDF8');
       return;
     }
-    if ((engine.gadgetCounts.lockpick || 0) <= 0) {
+    if (!hasLockpick(engine)) {
       soundEngine.playDryFire();
-      engine.setBanner('Cannot lockpick without a Lockpick Rig or Keycard!', 2.6);
+      engine.setBanner('Equip a Lockpick Rig or use a keycard.', 2.6);
       return;
     }
     engine.activeTimingTarget = { type: 'locked_door', tx: lockedDoor.tx, ty: lockedDoor.ty };
+    engine.gadgetCounts.lockpick--;
     engine.activeTiming = createTimingChallenge(
       `door_${lockedDoor.tx}_${lockedDoor.ty}`,
       'Pick Locked Door',
@@ -231,12 +240,14 @@ export function handlePrimaryInteract(engine) {
     return;
   }
 
-  if (item.requiresTool === 'lockpick' && (engine.gadgetCounts.lockpick || 0) <= 0) {
+  if (item.requiresTool === 'lockpick' && !hasLockpick(engine)) {
     soundEngine.playDryFire();
     engine.setBanner(`Cannot crack ${item.label}: bring a Lockpick Rig!`, 2.6);
     return;
   }
 
+  const usedLockpick = item.requiresTool === 'lockpick';
+  if (usedLockpick) engine.gadgetCounts.lockpick--;
   engine.activeTimingTarget = { type: 'interactable', item };
   engine.activeTiming = createTimingChallenge(
     item.id,
@@ -244,7 +255,7 @@ export function handlePrimaryInteract(engine) {
     item.kind,
     item.difficulty || engine.map.securityLevel,
     engine.skillMods,
-    (engine.gadgetCounts.lockpick || 0) > 0,
+    usedLockpick,
     engine.intelOwned.has('security_codes'),
     engine.madmanMods.timingZoneBonus
   );
@@ -302,6 +313,7 @@ export function triggerTimingHit(engine) {
   if (target.type === 'locked_door') {
     const floor = engine.getCurrentFloor();
     floor.tiles[target.ty][target.tx] = 'door_open';
+    floor.navigationTiles = null;
     engine.addFloatText(target.tx * TILE_SIZE + 16, target.ty * TILE_SIZE, 'DOOR PICKED', '#34D399');
     return;
   }
@@ -310,8 +322,19 @@ export function triggerTimingHit(engine) {
 }
 
 export function resolveCompletedInteractable(engine, item) {
+  if (
+    item.isPrimary &&
+    engine.player.collectedVaultKeys.length < REQUIRED_VAULT_KEYS
+  ) {
+    engine.setBanner(
+      `Target remains sealed. Recover all ${REQUIRED_VAULT_KEYS} Vault Keys first.`,
+      2.8
+    );
+    return false;
+  }
   const floor = engine.getCurrentFloor();
   item.completed = true;
+  floor.navigationTiles = null;
   const ix = item.tx * TILE_SIZE + 16;
   const iy = item.ty * TILE_SIZE + 16;
 
@@ -369,4 +392,5 @@ export function resolveCompletedInteractable(engine, item) {
   } else if (item.isSideObjective) {
     engine.setBanner(`Bonus objective "${item.label}" secured!`, 3.2);
   }
+  return true;
 }

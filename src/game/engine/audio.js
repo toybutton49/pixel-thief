@@ -171,10 +171,6 @@ class SoundEngine {
     this.playNoiseBurst(0.065, 0.1, 3600, 'highpass');
   }
 
-  playStrike() {
-    this.playPunch();
-  }
-
   playHolster(drawn) {
     this.playTone(drawn ? 360 : 280, 0.06, 'triangle', 0.08, drawn ? 540 : 190);
   }

@@ -219,7 +219,12 @@ export function createInputController(engine) {
     const button = (action, fallback) => bindings[action] ?? fallback;
     const pressed = (idx) => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
     const justPressed = (idx) => pressed(idx) && !prevGamepadButtons[idx];
-    const controls = [...document.querySelectorAll(
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+    const overlay =
+      dialogs[dialogs.length - 1] ||
+      document.querySelector('[data-testid="heist-hud"]') ||
+      document.body;
+    const controls = [...overlay.querySelectorAll(
       'button:not([disabled]), select:not([disabled]), input:not([disabled])'
     )].filter((element) => element.offsetParent !== null);
     if (controls.length === 0) return;
@@ -269,7 +274,9 @@ export function createInputController(engine) {
   }
 
   const tickGamepadUi = () => {
-    if (engine.mode !== 'playing' && !document.hidden) pollGamepadUi();
+    if ((engine.mode !== 'playing' || engine.uiInputOnly) && !document.hidden) {
+      pollGamepadUi();
+    }
     gamepadUiRafId = requestAnimationFrame(tickGamepadUi);
   };
   gamepadUiRafId = requestAnimationFrame(tickGamepadUi);

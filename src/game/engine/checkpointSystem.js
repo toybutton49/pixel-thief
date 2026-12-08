@@ -45,6 +45,9 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
   engine.prevOverallMadmanScore =
     progression.overallMadmanScore ?? GAME_CONFIG.economy.startingMadmanScore;
   engine.prevMadmanHistoryCount = progression.madmanHistoryCount ?? 0;
+  engine.isRepeatSeed = Boolean(
+    progression.goals?.completedMissionSeeds?.includes(checkpoint.email.seed)
+  );
   engine.madmanMods = evaluateMadmanProfile(engine.prevOverallMadmanScore);
   engine.equippedLoadout = [...(checkpoint.equippedLoadout || [])];
   engine.selectedSlotIndex = checkpoint.selectedSlotIndex || 0;
