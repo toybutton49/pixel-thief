@@ -82,6 +82,8 @@ function buildSingleAttempt(email, intel, attempt) {
   const shouldMirror = rng() > 0.5;
 
   const upperCode = email.district === 'suburbs' ? '2F' : 'B1';
+  const entryDirection = upperCode === 'B1' ? 'down' : 'up';
+  const returnDirection = entryDirection === 'up' ? 'down' : 'up';
   const f1Name = `${meta.name} - 1F ${archetypeMeta.label}`;
   const f2Name = `${meta.name} - ${upperCode} Vault Wing`;
 
@@ -123,10 +125,10 @@ function buildSingleAttempt(email, intel, attempt) {
   // Place linked sealed 1-door stairwells (Main + Service) where every stair door leads directly to stairs only
   const reserved1 = new Set();
   const reserved2 = new Set();
-  const main1 = placeEnclosedStairwell(f1, layout1.stairMain, 'stairs_up', reserved1);
-  const svc1 = placeEnclosedStairwell(f1, layout1.stairService, 'stairs_up', reserved1);
-  const main2 = placeEnclosedStairwell(f2, layout2.stairMain, 'stairs_down', reserved2);
-  const svc2 = placeEnclosedStairwell(f2, layout2.stairService, 'stairs_down', reserved2);
+  const main1 = placeEnclosedStairwell(f1, layout1.stairMain, `stairs_${entryDirection}`, reserved1);
+  const svc1 = placeEnclosedStairwell(f1, layout1.stairService, `stairs_${entryDirection}`, reserved1);
+  const main2 = placeEnclosedStairwell(f2, layout2.stairMain, `stairs_${returnDirection}`, reserved2);
+  const svc2 = placeEnclosedStairwell(f2, layout2.stairService, `stairs_${returnDirection}`, reserved2);
 
   f1.stairs.push(
     {
@@ -144,7 +146,7 @@ function buildSingleAttempt(email, intel, attempt) {
       targetDoorTy: main2.doorTy,
       targetLandingTx: main2.landingTx,
       targetLandingTy: main2.landingTy,
-      direction: 'up',
+      direction: entryDirection,
       label: `Main Stairs to ${upperCode}`,
     },
     {
@@ -162,7 +164,7 @@ function buildSingleAttempt(email, intel, attempt) {
       targetDoorTy: svc2.doorTy,
       targetLandingTx: svc2.landingTx,
       targetLandingTy: svc2.landingTy,
-      direction: 'up',
+      direction: entryDirection,
       label: `Service Stairs to ${upperCode}`,
     }
   );
@@ -182,7 +184,7 @@ function buildSingleAttempt(email, intel, attempt) {
       targetDoorTy: main1.doorTy,
       targetLandingTx: main1.landingTx,
       targetLandingTy: main1.landingTy,
-      direction: 'down',
+      direction: returnDirection,
       label: 'Main Stairs to 1F',
     },
     {
@@ -200,7 +202,7 @@ function buildSingleAttempt(email, intel, attempt) {
       targetDoorTy: svc1.doorTy,
       targetLandingTx: svc1.landingTx,
       targetLandingTy: svc1.landingTy,
-      direction: 'down',
+      direction: returnDirection,
       label: 'Service Stairs to 1F',
     }
   );

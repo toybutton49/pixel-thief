@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Download for Windows</b></a>
+  <a href="../../releases/latest"><b>Download the Windows game</b></a>
   ·
   <a href="#controls">Controls</a>
   ·
@@ -20,14 +20,13 @@
   <img alt="Windows 10+" src="https://img.shields.io/badge/Windows-10%2B-0078D4">
   <img alt="Xbox controller" src="https://img.shields.io/badge/Xbox-controller-107C10">
   <img alt="Offline" src="https://img.shields.io/badge/Mode-offline-8B5CF6">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.0.1-A78BFA">
 </p>
 
 ## The Job
 
-Scout a generated location. Pack four tool slots. Find four vault keys. Secure
-the primary target. Decide how much optional loot and security work is worth the
-risk, then return to the getaway van.
+Scout a generated location, pack four tool slots, find four vault keys, secure
+the target, and decide how much optional loot and sabotage is worth the risk
+before returning to the getaway van.
 
 <table>
   <tr>
@@ -44,21 +43,24 @@ risk, then return to the getaway van.
 
 ### Windows
 
-1. Open [Releases](../../releases/latest).
+1. Open the [latest release](../../releases/latest).
 2. Download `PixelThief-*-Windows-x64.exe`.
-3. Run it from any writable folder.
+3. Move it to a writable folder and run it.
 
 No installer, server, Node.js, or npm is required. The executable is currently
 unsigned, so Windows SmartScreen may warn on first launch.
 
 ### Browser
 
+Install the development dependencies and build the standalone page:
+
 ```bash
+npm ci
 npm run build
 ```
 
-Open the generated `PixelThief.html` directly. The build embeds its scripts,
-styles, logo, and game art.
+Open `PixelThief.html` directly. The generated page includes its scripts,
+styles, logo, and game art and does not need a server.
 
 ## What Stands Out
 
@@ -140,14 +142,15 @@ npm run build
 ```
 
 <details>
-  <summary><b>Build the Windows game</b></summary>
+  <summary><b>Build the Windows executable locally</b></summary>
 
 ```bash
 npm run electron:dir
 npm run electron:portable
 ```
 
-The portable executable is written to `release/`.
+`electron:dir` writes the unpacked app to `release/win-unpacked/`.
+`electron:portable` writes `PixelThief-*-Windows-x64.exe` to `release/`.
 
 </details>
 
@@ -177,10 +180,25 @@ public/              Pixel art and key art
 
 The Safehouse shows the Windows save-folder path and can open it for you.
 
-## Release Notes
+## Publishing a Downloadable Build
 
-See [Releases](../../releases) for downloadable builds and changes. Tagged `v*`
-commits automatically build the Windows portable release.
+Generated `dist/`, `release/`, and `PixelThief.html` files are not committed to
+GitHub. The packaged game must be attached to a GitHub Release before other
+people can download it from the repository.
+
+For a public Windows release, update the version in `package.json`, create a
+matching tag, and push the tag:
+
+```bash
+git tag v0.0.2
+git push origin v0.0.2
+```
+
+The [Windows release workflow](.github/workflows/release-windows.yml) runs on
+`v*` tags. It tests and packages the game, creates the matching GitHub Release,
+and uploads `PixelThief-*-Windows-x64.exe` as a release asset. A manual workflow
+run only keeps the executable as a temporary Actions artifact; it does not
+publish the public download.
 
 ## Contributing
 

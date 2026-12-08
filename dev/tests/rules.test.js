@@ -96,6 +96,9 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
           }
         }
         for (const st of fl.stairs || []) {
+          const expectedDirection = fl.index === 0
+            ? (district === 'suburbs' ? 'up' : 'down')
+            : (district === 'suburbs' ? 'down' : 'up');
           const adj = [
             fl.tiles[st.ty - 1]?.[st.tx],
             fl.tiles[st.ty + 1]?.[st.tx],
@@ -106,6 +109,8 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
           const wallSides = adj.filter((t) => t === 'wall').length;
           assert.equal(doorSides, 1, `Stair (${st.tx},${st.ty}) in ${arch.id} (${fl.code}) must have 1 door`);
           assert.equal(wallSides, 3, `Stair (${st.tx},${st.ty}) in ${arch.id} (${fl.code}) must have 3 walls`);
+          assert.equal(st.direction, expectedDirection);
+          assert.equal(fl.tiles[st.ty][st.tx], `stairs_${expectedDirection}`);
           assert.equal(typeof st.landingTx, 'number');
           assert.equal(typeof st.targetLandingTx, 'number');
         }
