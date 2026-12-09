@@ -305,6 +305,7 @@ export default function App() {
           {summary && (
             <MissionAnalysisModal
               summary={summary}
+              saveStatus={game.progressionSaveStatus}
               onReturnSafehouse={returnToSafehouse}
               onReplay={() => activeEmail && launchHeist(activeEmail)}
             />

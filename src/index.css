@@ -18,6 +18,7 @@
     font-family: var(--font-sans);
     background-color: #0b1220;
     color: #e2e8f0;
+    overflow: hidden;
   }
 
   canvas {
@@ -1370,4 +1371,63 @@ details > summary {
 details[open] > summary {
   padding-bottom: 8px;
   border-bottom: 1px solid #334155;
+}
+
+.mission-analysis-panel {
+  max-width: 1120px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.mission-analysis-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+
+.mission-analysis-objectives {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+}
+
+.mission-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  color: #99f6e4;
+  background: #134e4a;
+  border: 1px solid #2dd4bf;
+  font: 700 0.68rem var(--font-mono);
+  letter-spacing: 0.06em;
+}
+
+.mission-save-status.is-error {
+  color: #fecaca;
+  background: #7f1d1d;
+  border-color: #ef4444;
+}
+
+.settings-panel {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+@media (min-width: 1024px) and (min-height: 900px) {
+  .title-landing,
+  .safehouse-casefile {
+    overflow-y: hidden;
+  }
+
+  .mission-analysis-panel {
+    overflow-y: hidden;
+  }
+}
+
+@media (max-width: 767px) {
+  .mission-analysis-details,
+  .mission-analysis-objectives {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -15,6 +15,7 @@ import {
   findNearbyInterior,
   findNearbyWallInterior,
   findNearbyWallMount,
+  hasDoorwayClearance,
 } from './placementRules.js';
 
 /**
@@ -398,6 +399,7 @@ export function populateFloorEntities({
     const cashKey = coordKey(cs.tx, cs.ty);
     if (
       !isInteriorFloorTile(floor.tiles[cs.ty]?.[cs.tx]) ||
+      !hasDoorwayClearance(floor, cs.tx, cs.ty) ||
       (reserved.has(cashKey) && !isExtraSpot)
     ) continue;
     reserved.add(cashKey);
@@ -415,6 +417,7 @@ export function populateFloorEntities({
     isGround &&
     layout.keycardSpot &&
     isInteriorFloorTile(floor.tiles[layout.keycardSpot.ty]?.[layout.keycardSpot.tx]) &&
+    hasDoorwayClearance(floor, layout.keycardSpot.tx, layout.keycardSpot.ty) &&
     !reserved.has(coordKey(layout.keycardSpot.tx, layout.keycardSpot.ty))
   ) {
     reserved.add(coordKey(layout.keycardSpot.tx, layout.keycardSpot.ty));

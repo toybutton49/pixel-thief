@@ -175,6 +175,7 @@ export const GAME_CONFIG = {
     knifeCooldownSec: 0.42,
     unarmedShoveDamage: 12,
     unarmedStunSec: 1.4,
+    guardFullAlertSec: 2.0,
     arrestDurationSec: 3.0,
     arrestTouchRadiusPx: 30,
     arrestSlowMult: 0.72,
@@ -210,6 +211,7 @@ export const GAME_CONFIG = {
     shadowVisionMult: 0.5,
     smokeVisionRangePx: 24,
     crouchVisionMult: 0.88,
+    npcVisionRangeScale: 0.9,
     bloodSpotRangePx: 110,
     noiseTiles: {
       sneak: 0.65,
@@ -280,6 +282,7 @@ export const GAME_CONFIG = {
     npcVelocitySmoothing: 7,
     npcPathNodeReachPx: 6,
     npcPathLookaheadPx: 14,
+    doorwayClearanceRadius: 1,
   },
 
   timing: {

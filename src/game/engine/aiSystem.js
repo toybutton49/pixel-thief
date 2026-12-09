@@ -5,6 +5,7 @@ import {
   ARREST_DURATION_SEC,
   calculateEnemyMoveSpeed,
   hasLineOfSight,
+  isSecurityArchetype,
   isPointInVisionCone,
   stepArrestProgress,
   stepCopAggroSlider,
@@ -64,13 +65,15 @@ export function updateEnemiesSystem(hooks, dt) {
     const blackoutMult = inBlackout ? GAME_CONFIG.stealth.blackoutVisionMult : 1.0;
     const crouchRangeMult = player.isCrouching ? GAME_CONFIG.stealth.crouchVisionMult : 1.0;
     const fullyHidden = player.isHiddenInCabinet && !player.hiddenCompromised;
-    const effectiveRange = fullyHidden
+    const noticeDistanceMult = mods.enemyNoticeDistMult ?? 1;
+    const effectiveRange = (fullyHidden
       ? 0
       : player.inSmoke
         ? GAME_CONFIG.stealth.smokeVisionRangePx
         : player.inShadow
-          ? enemy.visionRange * GAME_CONFIG.stealth.shadowVisionMult * blackoutMult * mods.enemyNoticeDistMult
-          : enemy.visionRange * blackoutMult * crouchRangeMult * mods.enemyNoticeDistMult;
+          ? enemy.visionRange * GAME_CONFIG.stealth.shadowVisionMult * blackoutMult * noticeDistanceMult
+          : enemy.visionRange * blackoutMult * crouchRangeMult * noticeDistanceMult) *
+      GAME_CONFIG.stealth.npcVisionRangeScale;
 
     const seesPlayer =
       effectiveRange > 0 &&
@@ -99,9 +102,19 @@ export function updateEnemiesSystem(hooks, dt) {
     }
 
     if (seesPlayer) {
-      const rateBase = player.inShadow ? 0.45 : player.isCrouching ? 0.78 : 0.96;
+      const rateBase =
+        enemy.archetype === 'guard'
+          ? 1 / GAME_CONFIG.combat.guardFullAlertSec
+          : player.inShadow
+            ? 0.45
+            : player.isCrouching
+              ? 0.78
+              : 0.96;
       const gunVisibilityMult = player.weaponState === 'pistol' ? 1.25 : 1.0;
-      const rate = rateBase * gunVisibilityMult * madmanMods.detectSpeedMult;
+      const rate =
+        rateBase *
+        gunVisibilityMult *
+        (madmanMods.detectSpeedMult ?? 1);
       enemy.suspicion = Math.min(1, enemy.suspicion + rate * dt);
       setInvestigateTarget(enemy, player.x, player.y);
 
@@ -114,7 +127,10 @@ export function updateEnemiesSystem(hooks, dt) {
         const wasBelowAlert = enemy.alertState !== 'alerted' && enemy.alertState !== 'combat';
         if (wasBelowAlert) {
           enemy.alertState = 'alerted';
-          enemy.aggro = Math.max(enemy.aggro, madmanMods.startingAggro + 0.08);
+          enemy.aggro = Math.max(
+            enemy.aggro || 0,
+            (madmanMods.startingAggro ?? 0) + 0.08
+          );
           hooks.addFloatText(enemy.x, enemy.y - 24, 'HOLD IT!', '#F59E0B');
           gameEventBus.emit('guard_alerted', {
             enemyId: enemy.id,
@@ -135,6 +151,8 @@ export function updateEnemiesSystem(hooks, dt) {
           skillMods: mods,
           dt,
         });
+
+        if (enemy.archetype === 'guard') enemy.aggro = 1;
 
         if (enemy.aggro >= 1.0 && enemy.alertState !== 'combat') {
           enemy.alertState = 'combat';
@@ -196,7 +214,10 @@ export function updateEnemiesSystem(hooks, dt) {
 
     const attackRange = enemy.archetype === 'cop' ? 148 : enemy.archetype === 'enforcer' ? 74 : 42;
     const clearShot = seesPlayer;
-    const pursuingArrest = !lethalAuthorized && (enemy.alertState === 'combat' || enemy.alertState === 'alerted');
+    const pursuingArrest =
+      !lethalAuthorized &&
+      isSecurityArchetype(enemy.archetype) &&
+      (enemy.alertState === 'combat' || enemy.alertState === 'alerted');
 
     if (pursuingArrest && !player.isHiddenInCabinet) {
       enemy.attackWindup = 0; enemy.attackTelegraphTarget = null;

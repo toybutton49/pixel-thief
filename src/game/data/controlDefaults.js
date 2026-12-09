@@ -51,6 +51,33 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
+export const PRIMARY_ACTION_KEY = 'KeyE';
+
+export function normalizeKeyBindings(rawBindings = {}) {
+  const normalized = {
+    ...DEFAULT_SETTINGS.keyBindings,
+    ...(rawBindings && typeof rawBindings === 'object' ? rawBindings : {}),
+    interact: PRIMARY_ACTION_KEY,
+  };
+  const used = new Set([PRIMARY_ACTION_KEY]);
+  const fallbacks = Object.entries(DEFAULT_SETTINGS.keyBindings).filter(
+    ([action]) => action !== 'interact'
+  );
+  for (const [action, fallback] of fallbacks) {
+    let candidate =
+      typeof normalized[action] === 'string' ? normalized[action] : fallback;
+    if (used.has(candidate)) candidate = fallback;
+    if (used.has(candidate)) {
+      candidate = fallbacks
+        .map(([, value]) => value)
+        .find((value) => !used.has(value));
+    }
+    normalized[action] = candidate || fallback;
+    used.add(normalized[action]);
+  }
+  return normalized;
+}
+
 export const XBOX_BUTTON_LABELS = [
   'A',
   'B',

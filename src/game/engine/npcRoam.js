@@ -57,7 +57,11 @@ export function findNearestOfficer(enemies, witness) {
   let best = null;
   let bestDist = Infinity;
   for (const enemy of enemies) {
-    if (enemy.id === witness.id || enemy.isDown || enemy.archetype === 'clerk') continue;
+    if (
+      enemy.id === witness.id ||
+      enemy.isDown ||
+      !['guard', 'cop', 'enforcer'].includes(enemy.archetype)
+    ) continue;
     const distance = Math.hypot(enemy.x - witness.x, enemy.y - witness.y);
     if (distance < bestDist) {
       bestDist = distance;
@@ -65,6 +69,25 @@ export function findNearestOfficer(enemies, witness) {
     }
   }
   return best;
+}
+
+export function alertNearestOfficer(enemies, x, y, sourcePosition) {
+  const officer = findNearestOfficer(enemies, {
+    id: 'security_reporter',
+    x: sourcePosition.x,
+    y: sourcePosition.y,
+  });
+  if (!officer) return null;
+  officer.investigateTarget = { x, y };
+  officer.investigateTimer = Math.max(officer.investigateTimer || 0, 10);
+  officer.lastKnownCrimePos = { x, y };
+  officer.suspicion = Math.max(officer.suspicion || 0, 1);
+  officer.aggro = Math.max(officer.aggro || 0, 0.55);
+  if (officer.alertState === 'unaware' || officer.alertState === 'suspicious') {
+    officer.alertState = 'alerted';
+  }
+  officer.pathRecalcTimer = 0;
+  return officer;
 }
 
 export function pickSeparatedRoamGoal(floor, navigationTiles, startTile, enemy) {

@@ -2,6 +2,7 @@ import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
 import { isPointInVisionCone } from '../mechanics/rules.js';
 import { soundEngine } from './audio.js';
+import { alertNearestOfficer } from './npcRoam.js';
 
 /**
  * Environmental security subsystem:
@@ -97,10 +98,28 @@ export function updateHazardsSystem(hooks, dt) {
             hz.spotProgress = 0;
             hz.playerLatched = true;
             hz.triggerCooldown = GAME_CONFIG.security.cameraCooldownSec;
+            const alertedOfficer = alertNearestOfficer(
+              floor.enemies || [],
+              px,
+              py,
+              { x: originX, y: originY }
+            );
             if (!floor.alarmsDisabled) {
               soundEngine.playAlarm();
               hooks.triggerAlarm('Spotted by security camera!', px, py);
               hooks.addNotoriety(GAME_CONFIG.security.notorietyAlarmDelta, 'Captured on CCTV');
+              if (alertedOfficer) {
+                hooks.addFloatText(
+                  alertedOfficer.x,
+                  alertedOfficer.y - 26,
+                  'CAMERA LEAD!',
+                  '#F59E0B'
+                );
+                hooks.setBanner(
+                  `${alertedOfficer.name} is responding to your camera position.`,
+                  2.8
+                );
+              }
             } else {
               hooks.addFloatText(originX, originY - 12, 'CAM LINK SEVERED', '#38BDF8');
             }

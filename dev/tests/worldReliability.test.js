@@ -28,6 +28,7 @@ import {
 } from '../../src/game/world/astar.js';
 import { getAssetRule } from '../../src/game/data/assetRules.js';
 import { isWallTile } from '../../src/game/data/tileMaterials.js';
+import { validateDoorwayClearance } from '../../src/game/world/mapValidationRules.js';
 
 test('Mission checkpoint restores the exact active floor and player state', () => {
   const progression = createInitialProgression();
@@ -171,6 +172,7 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
     const map = generateMissionMap(email);
     assert.equal(validateMissionMap(map).valid, true);
     for (const floor of map.floors) {
+      assert.deepEqual(validateDoorwayClearance(floor), []);
       const occupied = new Set();
       for (const prop of floor.props) {
         occupied.add(`${prop.tx},${prop.ty}`);
@@ -351,10 +353,22 @@ test('Furniture silhouettes are solid and cannot be walked through', () => {
 
 test('Continuous camera exposure raises one alarm per visit', () => {
   let alarmCount = 0;
+  const guard = {
+    id: 'responding_guard',
+    archetype: 'guard',
+    name: 'Guard Hayes',
+    x: 16,
+    y: 16,
+    isDown: false,
+    alertState: 'unaware',
+    suspicion: 0,
+    aggro: 0,
+  };
   const floor = {
     blackoutTimer: 0,
     tiles: Array.from({ length: 3 }, () => Array(5).fill('floor_wood')),
     alarmsDisabled: false,
+    enemies: [guard],
     hazards: [{
       kind: 'camera',
       tx: 0,
@@ -388,6 +402,8 @@ test('Continuous camera exposure raises one alarm per visit', () => {
   };
   updateHazardsSystem(hooks, 0.65);
   assert.equal(alarmCount, 1);
+  assert.deepEqual(guard.lastKnownCrimePos, { x: 80, y: 48 });
+  assert.equal(guard.alertState, 'alerted');
   updateHazardsSystem(hooks, 6);
   assert.equal(alarmCount, 1);
   player.x = 500;

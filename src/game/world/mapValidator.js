@@ -6,6 +6,7 @@ import { findPathAStar, isTileWalkableForAI } from './astar.js';
 import { isInteriorFloorTile } from './floorBuilder.js';
 import {
   cameraViewIsObstructed,
+  validateDoorwayClearance,
   validateSingleDoorOpenings,
 } from './mapValidationRules.js';
 import { isWallTile } from '../data/tileMaterials.js';
@@ -165,7 +166,10 @@ export function validateMissionMap(map) {
       }
     }
 
-    violations.push(...validateSingleDoorOpenings(floor));
+    violations.push(
+      ...validateSingleDoorOpenings(floor),
+      ...validateDoorwayClearance(floor)
+    );
 
     let hidingSpotCount = 0;
 

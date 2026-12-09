@@ -250,3 +250,87 @@ test('NPC path smoothing cannot cross a blocked next tile', () => {
   assert.equal(enemy.vx, 0);
   assert.equal(enemy.vy, 0);
 });
+
+test('A visible guard reaches full arrest alert in two seconds', () => {
+  const guard = {
+    id: 'guard',
+    archetype: 'guard',
+    name: 'Response Guard',
+    x: 48,
+    y: 48,
+    vx: 0,
+    vy: 0,
+    facing: 0,
+    hp: 45,
+    maxHp: 45,
+    speed: 32,
+    visionRange: 160,
+    visionHalfAngle: 0.8,
+    alertState: 'unaware',
+    suspicion: 0,
+    aggro: 0,
+    patrolPoints: [{ tx: 3, ty: 1 }],
+    patrolIndex: 0,
+    path: [],
+    pathRecalcTimer: 0,
+    pathGoalKey: null,
+    roamGoal: null,
+    investigateTarget: null,
+    investigateTimer: 0,
+    stunTimer: 0,
+    koTimer: 0,
+    isDown: false,
+    hitFlashTimer: 0,
+    attackCooldown: 0,
+    attackWindup: 0,
+    attackTelegraphTarget: null,
+    walkCycle: 0,
+    waitTimer: 1,
+    scanSweepDir: 1,
+  };
+  const floor = {
+    tiles: Array.from({ length: 3 }, () => Array(5).fill('floor_tile')),
+    props: [],
+    interactables: [],
+    bloodDecals: [],
+    enemies: [guard],
+    blackoutTimer: 0,
+    doorAnims: {},
+  };
+  const player = {
+    x: 112,
+    y: 48,
+    isCrouching: false,
+    isHiddenInCabinet: false,
+    hiddenCompromised: false,
+    inSmoke: false,
+    inShadow: false,
+    weaponState: 'unarmed',
+    movementState: 'standing',
+    recentLoudActionTimer: 0,
+    arrestProgress: 0,
+    beingArrestedBy: null,
+  };
+  const hooks = {
+    getCurrentFloor: () => floor,
+    getPlayer: () => player,
+    getSkillMods: () => ({ enemyNoticeDistMult: 1 }),
+    getMadmanMods: () => ({
+      detectSpeedMult: 1,
+      startingAggro: 0,
+      aggroRateMult: 1,
+      tier: 'balanced',
+    }),
+    getNotorietyTier: () => 0,
+    isLethalAuthorized: () => false,
+    recordUniqueAlert() {},
+    addFloatText() {},
+    addNotoriety() {},
+    emitNoise() {},
+    arrestPlayer() {},
+  };
+
+  updateEnemiesSystem(hooks, GAME_CONFIG.combat.guardFullAlertSec);
+  assert.equal(guard.alertState, 'combat');
+  assert.equal(guard.aggro, 1);
+});

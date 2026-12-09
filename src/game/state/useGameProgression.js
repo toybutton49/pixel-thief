@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import {
   AMMO_PACK_COST,
   AMMO_PACK_COUNT,
@@ -45,10 +45,19 @@ export function useGameProgression() {
   const [saveSlots, setSaveSlots] = useState(() => listSaveSlots());
   const [activeSaveSlot, setActiveSaveSlot] = useState(1);
   const [toast, setToast] = useState('');
+  const [progressionSaveStatus, setProgressionSaveStatus] = useState(
+    getLastSaveStatus
+  );
 
-  useEffect(() => {
-    if (!saveStoredProgression(progression)) {
-      setToast(getLastSaveStatus().message);
+  useLayoutEffect(() => {
+    const saved = saveStoredProgression(progression);
+    const status = {
+      ...getLastSaveStatus(),
+      savedAt: new Date().toISOString(),
+    };
+    setProgressionSaveStatus(status);
+    if (!saved) {
+      setToast(status.message);
     }
   }, [progression]);
 
@@ -408,6 +417,7 @@ export function useGameProgression() {
     buyIntel,
     toggleLoadoutItem,
     applyMissionSummary,
+    progressionSaveStatus,
     handleSaveSlot,
     handleLoadSlot,
     handleDeleteSlot,

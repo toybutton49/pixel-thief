@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { HudBelt } from './HudBelt.jsx';
 import { HudMissionsDrawer } from './HudMissionsDrawer.jsx';
+import { GAME_CONFIG } from '../game/data/gameConfig.js';
 import {
   LoadoutPixelIcon,
   StancePixelIcon,
@@ -86,7 +87,7 @@ export function HeistHud({
               data-testid="skip-intro-btn"
               className="pixel-btn-gold px-4 py-2 text-xs cursor-pointer"
             >
-              SKIP INTRO [{hud.inputScheme === 'gamepad' ? 'A' : 'SPACE'}]
+              SKIP INTRO [{hud.inputScheme === 'gamepad' ? 'A' : 'E'}]
             </button>
           ) : (
             <div className="hud-plaque px-4 py-2 text-xs font-bold text-[#2DD4BF]">
@@ -121,6 +122,8 @@ export function HeistHud({
         : 'Unarmed (Holstered)';
 
   const stealthActive = hud.isHidden || hud.inShadow || hud.inSmoke;
+  const arrestDurationSec =
+    hud.arrestDurationSec || GAME_CONFIG.combat.arrestDurationSec;
 
   return (
     <div
@@ -345,7 +348,7 @@ export function HeistHud({
               data-testid="arrest-progress-bar"
             >
               <div className="flex items-center justify-between gap-2 text-[11px] font-mono font-bold text-[#FCA5A5] whitespace-nowrap">
-                <span>BREAK CONTACT {Math.max(0.1, 3 - hud.arrestProgress).toFixed(1)}s</span>
+                <span>BREAK CONTACT {Math.max(0.1, arrestDurationSec - hud.arrestProgress).toFixed(1)}s</span>
                 <span className="text-[#C4B5FD]">
                   SPRINT [{hud.controlKeys?.run || 'SHIFT'}] / ATTACK [
                   {hud.controlKeys?.attack || 'F'}]
@@ -354,7 +357,7 @@ export function HeistHud({
               <div className="h-2 bg-[#140505] border border-[#7F1D1D] overflow-hidden">
                 <div
                   className="h-full bg-[#EF4444] transition-all duration-75"
-                  style={{ width: `${Math.min(100, (hud.arrestProgress / 3) * 100)}%` }}
+                  style={{ width: `${Math.min(100, (hud.arrestProgress / arrestDurationSec) * 100)}%` }}
                 />
               </div>
             </div>

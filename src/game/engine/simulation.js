@@ -6,6 +6,7 @@ import {
   TILE_SIZE,
   createInitialEmails,
 } from '../data/gameData.js';
+import { normalizeKeyBindings } from '../data/controlDefaults.js';
 import { REQUIRED_VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   evaluateMadmanProfile,
@@ -133,7 +134,11 @@ export class HeistSimulationEngine {
     return this.map.floors.some((f) => f.interactables.some((i) => i.isSideObjective && i.completed));
   }
   setSettings(next) {
-    this.settings = { ...this.settings, ...next };
+    this.settings = {
+      ...this.settings,
+      ...next,
+      keyBindings: normalizeKeyBindings(next.keyBindings || this.settings.keyBindings),
+    };
     soundEngine.setMasterVolume(this.settings.masterVolume);
     soundEngine.setMuted(this.settings.muted);
     this.pushHud();

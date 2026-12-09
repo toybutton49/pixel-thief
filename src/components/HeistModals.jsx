@@ -71,6 +71,7 @@ export function PauseModal({
 
 export function MissionAnalysisModal({
   summary,
+  saveStatus,
   onReturnSafehouse,
   onReplay,
 }) {
@@ -92,7 +93,7 @@ export function MissionAnalysisModal({
       aria-modal="true"
       aria-label="Mission Analysis"
     >
-      <div className="parchment-panel max-w-2xl w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div className="mission-analysis-panel parchment-panel max-w-5xl w-full p-5 space-y-4">
         <div className="flex items-start justify-between gap-3 border-b-2 border-[#475569] pb-3">
           <div>
             <p
@@ -117,11 +118,22 @@ export function MissionAnalysisModal({
               {summary.districtName} | {summary.archetypeLabel} | {summary.objectiveModeLabel}
             </p>
           </div>
-          {isWin ? (
-            <Award className="w-9 h-9 text-[#14B8A6] shrink-0" />
-          ) : (
-            <Skull className="w-9 h-9 text-[#B91C1C] shrink-0" />
-          )}
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            {isWin ? (
+              <Award className="w-9 h-9 text-[#14B8A6]" />
+            ) : (
+              <Skull className="w-9 h-9 text-[#B91C1C]" />
+            )}
+            <span
+              className={`mission-save-status ${
+                saveStatus?.ok === false ? 'is-error' : ''
+              }`}
+              role="status"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saveStatus?.ok === false ? 'SAVE FAILED' : 'CAREER AUTOSAVED'}
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -151,7 +163,8 @@ export function MissionAnalysisModal({
           </div>
         </div>
 
-        <div className="parchment-inset p-3.5 space-y-2 text-xs">
+        <div className="mission-analysis-details">
+          <div className="parchment-inset p-3.5 space-y-2 text-xs">
           <div className="flex items-center justify-between font-bold text-[#172033]">
             <span className="flex items-center gap-1.5 uppercase">
               <ShieldAlert className="w-4 h-4 text-[#7C3AED]" />
@@ -165,14 +178,14 @@ export function MissionAnalysisModal({
               This run&apos;s loot, loose cash, and XP were lost. Your unlocked gear, skills, and bank balance are safe.
             </p>
           )}
-          {isWin && summary.isRepeatSeed && (
-            <p className="font-bold text-[#6D28D9]">
-              Repeat contract seed detected: XP reduced to 25% to keep progression fair.
-            </p>
-          )}
-        </div>
+            {isWin && summary.isRepeatSeed && (
+              <p className="font-bold text-[#6D28D9]">
+                Repeat contract seed detected: XP reduced to 25% to keep progression fair.
+              </p>
+            )}
+          </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
           <div className="parchment-inset px-3 py-2 flex justify-between">
             <span>Primary Target</span>
             <span className="font-bold">{summary.primaryComplete ? 'SECURED' : 'MISSED'}</span>
@@ -195,15 +208,16 @@ export function MissionAnalysisModal({
             <span>CCTV Erased</span>
             <span className="font-bold">{summary.telemetry.cctvErased ? 'YES' : 'NO'}</span>
           </div>
-          <div className="parchment-inset px-3 py-2 flex justify-between">
-            <span>Time</span>
-            <span className="font-bold">{summary.elapsedSec}s</span>
+            <div className="parchment-inset px-3 py-2 flex justify-between">
+              <span>Time</span>
+              <span className="font-bold">{summary.elapsedSec}s</span>
+            </div>
           </div>
         </div>
 
         <div className="parchment-inset p-3.5 space-y-2 text-xs">
           <p className="font-bold uppercase text-[#172033]">Objective Debrief</p>
-          <ul className="space-y-1.5">
+          <ul className="mission-analysis-objectives">
             {(summary.objectiveResults || []).map((objective) => (
               <li key={objective.id} className="flex items-start justify-between gap-3">
                 <div>

@@ -5,6 +5,7 @@ import {
   XBOX_BUTTON_LABELS,
   isWeaponItem,
 } from '../data/gameData.js';
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import { REQUIRED_VAULT_KEYS, VAULT_KEYS } from '../data/vaultKeys.js';
 import {
   applyDefeatMadmanPenalty,
@@ -17,6 +18,7 @@ import {
 import { isPlayerAtExtractionVan } from './missionCinematics.js';
 import { buildContextPrompt } from './simInteract.js';
 import { evaluateMissionObjectives } from './missionObjectives.js';
+import { PRIMARY_ACTION_KEY } from '../data/controlDefaults.js';
 
 function displayKey(code, fallback) {
   const value = code || fallback;
@@ -31,7 +33,12 @@ function displayControl(engine, action, keyboardFallback) {
     const button = engine.settings.gamepadBindings?.[action];
     return button !== undefined ? XBOX_BUTTON_LABELS[button] : '';
   }
-  return displayKey(engine.settings.keyBindings?.[action], keyboardFallback);
+  return displayKey(
+    action === 'interact'
+      ? PRIMARY_ACTION_KEY
+      : engine.settings.keyBindings?.[action],
+    keyboardFallback
+  );
 }
 
 /**
@@ -126,6 +133,7 @@ export function buildHudSnapshot(engine) {
     notorietyLabel: notInfo.label,
     copsCanRun: notInfo.copsCanRun,
     arrestProgress: p.arrestProgress || 0,
+    arrestDurationSec: GAME_CONFIG.combat.arrestDurationSec,
     beingArrestedBy: p.beingArrestedBy || null,
     lethalAuthorized: Boolean(engine.lethalAuthorized),
     missionMadmanScore: liveScore,
@@ -199,6 +207,13 @@ export function buildMissionSummary(engine, outcome) {
   const primaryComplete = engine.isPrimaryComplete();
   const sideComplete = engine.isSideComplete();
   const missionMadmanScore = calculateMissionMadmanScore(engine.telemetry);
+  const reportMadmanScore =
+    outcome === 'defeat'
+      ? Math.min(
+          GAME_CONFIG.madman.defeatScoreCap,
+          Math.max(0, missionMadmanScore - GAME_CONFIG.madman.defeatScorePenalty)
+        )
+      : missionMadmanScore;
   const newOverallMadmanScore =
     outcome === 'defeat'
       ? applyDefeatMadmanPenalty(engine.prevOverallMadmanScore, missionMadmanScore)
@@ -219,7 +234,7 @@ export function buildMissionSummary(engine, outcome) {
     looseCashPicked: engine.looseCashPicked,
     safesCracked: engine.telemetry.safesCracked,
     securityDevicesDisabled: engine.telemetry.securityDevicesDisabled,
-    missionMadmanScore,
+    missionMadmanScore: reportMadmanScore,
     madmanFenceMult: engine.madmanMods.fencePayoutMult,
     mods: engine.skillMods,
     isRepeatSeed: engine.isRepeatSeed,
@@ -250,7 +265,7 @@ export function buildMissionSummary(engine, outcome) {
     netCash: payout.netCash,
     xpEarned: payout.xpEarned,
     isRepeatSeed: engine.isRepeatSeed,
-    missionMadmanScore,
+    missionMadmanScore: reportMadmanScore,
     previousOverallMadmanScore: engine.prevOverallMadmanScore,
     newOverallMadmanScore,
     newMadmanTier: newProfile.tier,

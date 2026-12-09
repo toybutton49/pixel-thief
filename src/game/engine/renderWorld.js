@@ -15,9 +15,7 @@ function interactionKey(hooks) {
   if (hooks.getInputScheme() === 'gamepad') {
     return XBOX_BUTTON_LABELS[settings.gamepadBindings?.interact ?? 0];
   }
-  return (settings.keyBindings?.interact || 'KeyE')
-    .replace('Key', '')
-    .replace('Digit', '');
+  return 'E';
 }
 
 /**

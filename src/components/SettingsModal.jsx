@@ -56,7 +56,7 @@ export function SettingsModal({ settings, onChange, onClose }) {
       aria-modal="true"
       aria-label="Settings"
     >
-      <div className="parchment-panel max-w-3xl w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div className="settings-panel parchment-panel max-w-3xl w-full p-5 space-y-4">
         <div className="flex items-center justify-between border-b-2 border-[#475569] pb-2.5">
           <div className="flex items-center gap-2">
             <Sliders className="w-5 h-5 text-[#7C3AED]" />
@@ -147,6 +147,7 @@ export function SettingsModal({ settings, onChange, onClose }) {
                 {label}
                 <select
                   value={settings.keyBindings?.[action] || ''}
+                  disabled={action === 'interact'}
                   onChange={(e) =>
                     onChange({
                       keyBindings: swapBinding(settings.keyBindings, action, e.target.value),
@@ -154,10 +155,17 @@ export function SettingsModal({ settings, onChange, onClose }) {
                   }
                   className="block w-full mt-1 bg-[#E8EEF6] border-2 border-[#475569] px-2 py-1 text-xs text-[#172033]"
                 >
-                  {KEY_OPTIONS.map((key) => (
+                  {KEY_OPTIONS.filter(
+                    (key) => action === 'interact' || key !== 'KeyE'
+                  ).map((key) => (
                     <option key={key} value={key}>{readableKey(key)}</option>
                   ))}
                 </select>
+                {action === 'interact' && (
+                  <span className="block mt-1 text-[10px] text-teal-700">
+                    Fixed to E for consistent actions.
+                  </span>
+                )}
               </label>
             ))}
           </div>

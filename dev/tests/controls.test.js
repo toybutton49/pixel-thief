@@ -4,6 +4,10 @@ import {
   DEFAULT_SETTINGS,
   XBOX_BUTTON_LABELS,
 } from '../../src/game/data/gameData.js';
+import {
+  PRIMARY_ACTION_KEY,
+  normalizeKeyBindings,
+} from '../../src/game/data/controlDefaults.js';
 
 test('Default keyboard and Xbox bindings are complete and conflict-free', () => {
   const keyActions = [
@@ -25,4 +29,15 @@ test('Default keyboard and Xbox bindings are complete and conflict-free', () => 
   );
   assert.equal(XBOX_BUTTON_LABELS[DEFAULT_SETTINGS.gamepadBindings.interact], 'A');
   assert.equal(XBOX_BUTTON_LABELS[DEFAULT_SETTINGS.gamepadBindings.pause], 'Menu');
+});
+
+test('Keyboard action is permanently normalized to E', () => {
+  const normalized = normalizeKeyBindings({
+    ...DEFAULT_SETTINGS.keyBindings,
+    interact: 'KeyF',
+    attack: 'KeyE',
+  });
+  assert.equal(PRIMARY_ACTION_KEY, 'KeyE');
+  assert.equal(normalized.interact, 'KeyE');
+  assert.equal(normalized.attack, DEFAULT_SETTINGS.keyBindings.attack);
 });

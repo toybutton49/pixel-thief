@@ -3,6 +3,7 @@ import { isWallTile } from '../data/tileMaterials.js';
 import { TILE_SIZE } from '../data/gameData.js';
 import { isInteriorFloorTile, tileCenter } from './floorBuilder.js';
 import { computeExteriorFloodFill } from './mapValidator.js';
+import { hasDoorwayClearance } from './placementRules.js';
 
 /**
  * Places wall-mounted CCTV cameras (strictly on solid wall tiles facing inward)
@@ -103,7 +104,7 @@ function findSafeFloorHazardTile(
         if (reserved.has(key)) continue;
         const tile = floor.tiles[ty]?.[tx];
         if (!isInteriorFloorTile(tile) || exterior.has(key)) continue;
-        if (isNearDoorOrStair(floor, tx, ty, 1)) continue;
+        if (!hasDoorwayClearance(floor, tx, ty)) continue;
         return { tx, ty };
       }
     }
@@ -158,8 +159,15 @@ export function placeFloorHazards({
     const hz = hazardPool[i];
     if (hz.kind === 'camera') {
       const mount =
-        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, reserved, false) ||
-        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, reserved, true);
+        findWallCameraMount(
+          floor,
+          hz.tx,
+          hz.ty,
+          usedWallKeys,
+          exterior,
+          reserved,
+          false
+        );
       if (!mount) continue;
       usedWallKeys.add(`${mount.tx},${mount.ty}`);
       const c = tileCenter(mount.tx, mount.ty);

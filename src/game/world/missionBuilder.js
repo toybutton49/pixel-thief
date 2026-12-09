@@ -24,6 +24,7 @@ import {
   applyIrregularFootprint,
   selectFootprintProfile,
 } from './irregularFootprint.js';
+import { canPlaceInterior } from './placementRules.js';
 import { applyProceduralMutations } from './locationMutator.js';
 import { populateFloorEntities } from './mapDecor.js';
 import { applyArchitecturalMaterials } from './materialPlacer.js';
@@ -51,10 +52,7 @@ function findInteriorSpot(floor, anchor, reserved) {
       for (let dx = -radius; dx <= radius; dx++) {
         const tx = anchor.tx + dx;
         const ty = anchor.ty + dy;
-        if (
-          isInteriorFloorTile(floor.tiles[ty]?.[tx]) &&
-          !reserved.has(coordKey(tx, ty))
-        ) {
+        if (canPlaceInterior(floor, tx, ty, reserved)) {
           return { tx, ty };
         }
       }
@@ -261,10 +259,7 @@ function placeVaultKeys(floors, reservedTiles, missionProfile, rng) {
     const pool = [];
     for (let ty = 3; ty < floor.height - 4; ty++) {
       for (let tx = 3; tx < floor.width - 3; tx++) {
-        if (
-          isInteriorFloorTile(floor.tiles[ty]?.[tx]) &&
-          !reservedTiles[index].has(coordKey(tx, ty))
-        ) {
+        if (canPlaceInterior(floor, tx, ty, reservedTiles[index])) {
           pool.push({ floorIndex: index, tx, ty });
         }
       }

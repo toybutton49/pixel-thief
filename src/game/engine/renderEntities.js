@@ -20,7 +20,10 @@ export function drawVisionConesAndPaths(ctx, floor, hooks, visionScale) {
   );
   for (const enemy of floor.enemies) {
     if (enemy.isDown) continue;
-    const range = enemy.visionRange * visionScale;
+    const range =
+      enemy.visionRange *
+      visionScale *
+      GAME_CONFIG.stealth.npcVisionRangeScale;
     const origin = { x: enemy.x, y: enemy.y };
     const conePoints = buildClippedConePoints(
       floor.tiles,
@@ -43,21 +46,6 @@ export function drawVisionConesAndPaths(ctx, floor, hooks, visionScale) {
       ctx.closePath();
       ctx.fill();
     }
-
-    // Crisp directional chevron at guard's feet
-    const cx = enemy.x + Math.cos(enemy.facing) * 14;
-    const cy = enemy.y + 4 + Math.sin(enemy.facing) * 14;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(enemy.facing);
-    ctx.fillStyle = palette.edge;
-    ctx.beginPath();
-    ctx.moveTo(4, 0);
-    ctx.lineTo(-2.5, -3);
-    ctx.lineTo(-2.5, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
 
     if (enemy.alertState === 'reporting' && enemy.reportingTargetId) {
       const officer = floor.enemies.find((e) => e.id === enemy.reportingTargetId && !e.isDown);

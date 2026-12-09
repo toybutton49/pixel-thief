@@ -21,9 +21,7 @@ function interactionKey(engine) {
   if (engine.inputScheme === 'gamepad') {
     return XBOX_BUTTON_LABELS[engine.settings.gamepadBindings?.interact ?? 0];
   }
-  return (engine.settings.keyBindings?.interact || 'KeyE')
-    .replace('Key', '')
-    .replace('Digit', '');
+  return 'E';
 }
 
 function interaction(type, label, target, distance, position) {

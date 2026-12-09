@@ -13,19 +13,9 @@ import {
 } from './npcRoam.js';
 
 export function stepEnemyMovement(floor, enemy, goalTile, moveSpeed, dt) {
-  const tiles = floor.tiles;
-  let navigationTiles = floor.navigationTiles;
-  if (!navigationTiles) {
-    navigationTiles = tiles.map((row) => [...row]);
-    for (let ty = 0; ty < navigationTiles.length; ty++) {
-      for (let tx = 0; tx < navigationTiles[ty].length; tx++) {
-        if (isFloorTileBlocked(floor, tx, ty)) {
-          navigationTiles[ty][tx] = 'wall';
-        }
-      }
-    }
-    floor.navigationTiles = navigationTiles;
-  }
+  enemy.path ||= [];
+  let navigationTiles = floor.navigationTiles || buildNavigationTiles(floor);
+  floor.navigationTiles = navigationTiles;
 
   const startTile = {
     tx: Math.floor(enemy.x / TILE_SIZE),
@@ -50,11 +40,19 @@ export function stepEnemyMovement(floor, enemy, goalTile, moveSpeed, dt) {
     activeGoalKey !== enemy.pathGoalKey ||
     (!isFreeRoam && enemy.pathRecalcTimer <= 0);
   if (shouldRecalculate) {
+    navigationTiles = buildNavigationTiles(floor);
+    floor.navigationTiles = navigationTiles;
     enemy.pathRecalcTimer = isFreeRoam
       ? GAME_CONFIG.navigation.npcPatrolPathRefreshSec
       : GAME_CONFIG.navigation.npcPursuitPathRefreshSec;
     enemy.pathGoalKey = activeGoalKey;
-    const computed = findPathAStar(navigationTiles, startTile, activeGoal, false);
+    const computed = findPathAStar(
+      navigationTiles,
+      startTile,
+      activeGoal,
+      false,
+      false
+    );
     if (computed.length > 0) {
       computed.shift();
       enemy.path = computed;
@@ -84,6 +82,18 @@ export function stepEnemyMovement(floor, enemy, goalTile, moveSpeed, dt) {
     enemy.vx = 0;
     enemy.vy = 0;
   }
+}
+
+function buildNavigationTiles(floor) {
+  const navigationTiles = floor.tiles.map((row) => [...row]);
+  for (let ty = 0; ty < navigationTiles.length; ty++) {
+    for (let tx = 0; tx < navigationTiles[ty].length; tx++) {
+      if (isFloorTileBlocked(floor, tx, ty)) {
+        navigationTiles[ty][tx] = 'wall';
+      }
+    }
+  }
+  return navigationTiles;
 }
 
 function moveAlongPath(floor, enemy, moveSpeed, dt) {

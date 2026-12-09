@@ -5,6 +5,7 @@ import {
   generateProceduralEmail,
   TOWN_NAME,
 } from './gameData.js';
+import { normalizeKeyBindings } from './controlDefaults.js';
 
 /**
  * Local 3-Slot Portable JSON Save Manager (no browser database lock-in).
@@ -229,12 +230,7 @@ function sanitizeLoadedSettings(raw) {
   const settings = {
     ...DEFAULT_SETTINGS,
     ...safeRaw,
-    keyBindings: {
-      ...DEFAULT_SETTINGS.keyBindings,
-      ...(safeRaw.keyBindings && typeof safeRaw.keyBindings === 'object'
-        ? safeRaw.keyBindings
-        : {}),
-    },
+    keyBindings: normalizeKeyBindings(safeRaw.keyBindings),
     gamepadBindings: {
       ...DEFAULT_SETTINGS.gamepadBindings,
       ...(safeRaw.gamepadBindings && typeof safeRaw.gamepadBindings === 'object'

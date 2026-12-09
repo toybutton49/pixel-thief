@@ -4,6 +4,8 @@
  * [Q] gadget, [R] reload, [H] holster, [T] slow time, and [G] whistle.
  */
 
+import { PRIMARY_ACTION_KEY } from '../data/controlDefaults.js';
+
 export function createInputController(engine) {
   const keys = new Set();
   const mouse = { x: 0, y: 0, inside: false };
@@ -13,7 +15,11 @@ export function createInputController(engine) {
   const handleKeyDown = (e) => {
     const code = e.code;
     const bindings = engine.settings.keyBindings || {};
-    const isAction = (action, fallback) => code === (bindings[action] || fallback);
+    const isAction = (action, fallback) =>
+      code ===
+      (action === 'interact'
+        ? PRIMARY_ACTION_KEY
+        : bindings[action] || fallback);
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
@@ -56,7 +62,7 @@ export function createInputController(engine) {
     }
 
     if (engine.mode === 'intro') {
-      if (code === 'Space' || code === 'Enter' || isAction('interact', 'KeyE')) {
+      if (isAction('interact', 'KeyE')) {
         engine.skipIntro();
       }
       return;
@@ -65,7 +71,7 @@ export function createInputController(engine) {
     if (engine.mode !== 'playing') return;
 
     if (engine.activeTiming) {
-      if (code === 'Space' || code === 'Enter' || isAction('interact', 'KeyE')) {
+      if (isAction('interact', 'KeyE')) {
         engine.triggerTimingHit();
       }
       return;

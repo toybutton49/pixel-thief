@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
+
 /**
  * Single source of truth for Cop/Guard Aggro Slider progression,
  * heat-gated cop running speeds, and per-mission Notoriety tiers.
@@ -109,7 +111,7 @@ export function evaluateNotorietyTier(score) {
   };
 }
 
-export const ARREST_DURATION_SEC = 3.0;
+export const ARREST_DURATION_SEC = GAME_CONFIG.combat.arrestDurationSec;
 
 /**
  * Cops/security attempt a 3-second touch arrest FIRST.

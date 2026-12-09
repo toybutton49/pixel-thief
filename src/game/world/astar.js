@@ -111,7 +111,13 @@ const DIRS = [
   { tx: 0, ty: -1 },
 ];
 
-export function findPathAStar(tiles, start, goal, allowLockedDoors = false) {
+export function findPathAStar(
+  tiles,
+  start,
+  goal,
+  allowLockedDoors = false,
+  allowBlockedGoal = true
+) {
   const height = tiles.length;
   const width = tiles[0] ? tiles[0].length : 0;
   if (
@@ -188,7 +194,7 @@ export function findPathAStar(tiles, start, goal, allowLockedDoors = false) {
       const tile = tiles[nty][ntx];
       const isGoal = ntx === goal.tx && nty === goal.ty;
       const walkable =
-        isGoal ||
+        (isGoal && allowBlockedGoal) ||
         isTileWalkableForAI(tile) ||
         (allowLockedDoors && tile === 'door_locked');
       if (!walkable) continue;
