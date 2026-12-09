@@ -9,12 +9,16 @@ import { applyArchitecturalMaterials } from '../world/materialPlacer.js';
 
 export function createMissionSnapshot(engine, kind = 'auto') {
   if (!engine.map || !engine.currentEmail || !engine.player) return null;
+  const map = JSON.parse(JSON.stringify(engine.map));
+  for (const floor of map.floors) {
+    delete floor.exploredTiles;
+  }
   return {
     format: GAME_CONFIG.saveFormatVersion,
     savedAt: new Date().toISOString(),
     saveKind: kind,
     email: JSON.parse(JSON.stringify(engine.currentEmail)),
-    map: JSON.parse(JSON.stringify(engine.map)),
+    map,
     floorIndex: engine.floorIndex,
     elapsedTime: engine.elapsedTime,
     player: JSON.parse(JSON.stringify(engine.player)),
@@ -39,6 +43,7 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
   engine.currentEmail = { ...checkpoint.email };
   engine.map = JSON.parse(JSON.stringify(checkpoint.map));
   for (const floor of engine.map.floors) {
+    delete floor.exploredTiles;
     if (!floor.materialRegions) {
       applyArchitecturalMaterials(floor, engine.currentEmail.district);
     }

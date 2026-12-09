@@ -30,6 +30,27 @@ function scaleLayoutValue(value, source, target) {
   return output;
 }
 
+function collapseScaledDoorDuplicates(tiles) {
+  const isDoor = (tile) =>
+    tile === 'door_open' || tile === 'door_closed' || tile === 'door_locked';
+  const isWall = (tile) =>
+    tile === 'wall' || tile === 'wall_brick' || tile === 'wall_smooth';
+  for (let ty = 0; ty < tiles.length; ty++) {
+    for (let tx = 0; tx < (tiles[ty]?.length || 0); tx++) {
+      if (!isDoor(tiles[ty][tx])) continue;
+      if (isDoor(tiles[ty]?.[tx - 1])) {
+        const followsWall = isWall(tiles[ty]?.[tx - 2]) ||
+          isWall(tiles[ty]?.[tx + 1]);
+        tiles[ty][tx] = followsWall ? 'wall' : 'floor_wood';
+      } else if (isDoor(tiles[ty - 1]?.[tx])) {
+        const followsWall = isWall(tiles[ty - 2]?.[tx]) ||
+          isWall(tiles[ty + 1]?.[tx]);
+        tiles[ty][tx] = followsWall ? 'wall' : 'floor_wood';
+      }
+    }
+  }
+}
+
 export function scaleTemplateTilesAndLayout(sourceTiles, targetTiles, layout) {
   const source = {
     width: sourceTiles[0]?.length || GAME_CONFIG.map.legacyWidth,
@@ -54,5 +75,6 @@ export function scaleTemplateTilesAndLayout(sourceTiles, targetTiles, layout) {
     }
   }
 
+  collapseScaledDoorDuplicates(targetTiles);
   return scaleLayoutValue(layout, source, target);
 }

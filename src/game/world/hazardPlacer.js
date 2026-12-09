@@ -37,7 +37,15 @@ function isNearDoorOrStair(floor, tx, ty, radius = 1) {
   return false;
 }
 
-function findWallCameraMount(floor, anchorTx, anchorTy, usedWallKeys, exterior, allowNearDoor) {
+function findWallCameraMount(
+  floor,
+  anchorTx,
+  anchorTy,
+  usedWallKeys,
+  exterior,
+  reserved,
+  allowNearDoor
+) {
   let best = null;
   let bestDist = Infinity;
 
@@ -53,10 +61,15 @@ function findWallCameraMount(floor, anchorTx, anchorTy, usedWallKeys, exterior, 
         const ny = y + dir.dy;
         const nTile = floor.tiles[ny]?.[nx];
         if (!isInteriorFloorTile(nTile) || exterior.has(`${nx},${ny}`)) continue;
+        if (reserved.has(`${nx},${ny}`)) continue;
         if (!allowNearDoor && isNearDoorOrStair(floor, nx, ny, 1)) continue;
         // Require at least 2 open tiles ahead so the camera looks across a room, not into a closet wall
         const aheadTile = floor.tiles[ny + dir.dy]?.[nx + dir.dx];
-        if (!allowNearDoor && !isInteriorFloorTile(aheadTile)) continue;
+        if (
+          !allowNearDoor &&
+          (!isInteriorFloorTile(aheadTile) ||
+            reserved.has(`${nx + dir.dx},${ny + dir.dy}`))
+        ) continue;
         chosenDir = dir;
         break;
       }
@@ -145,13 +158,15 @@ export function placeFloorHazards({
     const hz = hazardPool[i];
     if (hz.kind === 'camera') {
       const mount =
-        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, false) ||
-        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, true);
+        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, reserved, false) ||
+        findWallCameraMount(floor, hz.tx, hz.ty, usedWallKeys, exterior, reserved, true);
       if (!mount) continue;
       usedWallKeys.add(`${mount.tx},${mount.ty}`);
       const c = tileCenter(mount.tx, mount.ty);
       const lensX = c.x + mount.dir.dx * (TILE_SIZE / 2 + 2);
       const lensY = c.y + mount.dir.dy * (TILE_SIZE / 2 + 2);
+      reserved.add(`${mount.tx + mount.dir.dx},${mount.ty + mount.dir.dy}`);
+      reserved.add(`${mount.tx + mount.dir.dx * 2},${mount.ty + mount.dir.dy * 2}`);
       floor.hazards.push({
         id: `${floorPrefix}_cam_${i}`,
         kind: 'camera',

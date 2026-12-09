@@ -275,9 +275,6 @@ export function buildBspProceduralFloor({
     const foyer = rooms[foyerIdx];
     const mainDoorX = Math.floor((foyer.x1 + foyer.x2) / 2);
     setTileSafe(tiles, mainDoorX, by2, 'door_open');
-    if (foyer.x2 - foyer.x1 >= 4) {
-      setTileSafe(tiles, Math.min(foyer.x2 - 1, mainDoorX + 1), by2, 'door_open');
-    }
     const altSouth = southRooms.find((s) => s.idx !== foyerIdx);
     if (altSouth) {
       const svcX = Math.floor((altSouth.r.x1 + altSouth.r.x2) / 2);

@@ -15,6 +15,16 @@ import {
 } from './npcRoam.js';
 import { stepEnemyMovement } from './npcMovement.js';
 
+function setInvestigateTarget(enemy, x, y, timer = 6) {
+  if (enemy.investigateTarget) {
+    enemy.investigateTarget.x = x;
+    enemy.investigateTarget.y = y;
+  } else {
+    enemy.investigateTarget = { x, y };
+  }
+  enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, timer);
+}
+
 export function updateEnemiesSystem(hooks, dt) {
   const floor = hooks.getCurrentFloor();
   const player = hooks.getPlayer();
@@ -72,6 +82,7 @@ export function updateEnemiesSystem(hooks, dt) {
         { x: player.x, y: player.y },
         floor.tiles
       );
+    const playerDistance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
 
     if (
       player.isHiddenInCabinet &&
@@ -92,8 +103,7 @@ export function updateEnemiesSystem(hooks, dt) {
       const gunVisibilityMult = player.weaponState === 'pistol' ? 1.25 : 1.0;
       const rate = rateBase * gunVisibilityMult * madmanMods.detectSpeedMult;
       enemy.suspicion = Math.min(1, enemy.suspicion + rate * dt);
-      enemy.investigateTarget = { x: player.x, y: player.y };
-      enemy.investigateTimer = 6.0;
+      setInvestigateTarget(enemy, player.x, player.y);
 
       if (enemy.suspicion >= 0.35 && enemy.alertState === 'unaware') {
         enemy.alertState = 'suspicious';
@@ -101,7 +111,6 @@ export function updateEnemiesSystem(hooks, dt) {
       }
 
       if (enemy.suspicion >= 1.0) {
-        const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
         const wasBelowAlert = enemy.alertState !== 'alerted' && enemy.alertState !== 'combat';
         if (wasBelowAlert) {
           enemy.alertState = 'alerted';
@@ -121,7 +130,7 @@ export function updateEnemiesSystem(hooks, dt) {
           playerGunDrawn: player.weaponState === 'pistol',
           playerArmedAndLoud: player.recentLoudActionTimer > 0,
           playerSprinting: player.movementState === 'running',
-          distPx: distToPlayer,
+          distPx: playerDistance,
           ghostMods: madmanMods,
           skillMods: mods,
           dt,
@@ -177,8 +186,7 @@ export function updateEnemiesSystem(hooks, dt) {
           hooks.recordUniqueAlert(enemy.id, 'suspicious');
           enemy.suspicion = Math.max(enemy.suspicion, 0.55);
           enemy.aggro = Math.max(enemy.aggro, 0.2);
-          enemy.investigateTarget = { x: decal.x, y: decal.y };
-          enemy.investigateTimer = 6.0;
+          setInvestigateTarget(enemy, decal.x, decal.y);
           hooks.addFloatText(enemy.x, enemy.y - 22, 'BLOOD!', '#EF4444');
           hooks.addNotoriety(GAME_CONFIG.security.notorietyBloodDelta, `${enemy.name} spotted blood`);
           break;
@@ -186,19 +194,17 @@ export function updateEnemiesSystem(hooks, dt) {
       }
     }
 
-    const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
     const attackRange = enemy.archetype === 'cop' ? 148 : enemy.archetype === 'enforcer' ? 74 : 42;
-    const clearShot = seesPlayer && hasLineOfSight(floor.tiles, { x: enemy.x, y: enemy.y }, { x: player.x, y: player.y });
+    const clearShot = seesPlayer;
     const pursuingArrest = !lethalAuthorized && (enemy.alertState === 'combat' || enemy.alertState === 'alerted');
 
     if (pursuingArrest && !player.isHiddenInCabinet) {
       enemy.attackWindup = 0; enemy.attackTelegraphTarget = null;
-      if (distToPlayer <= GAME_CONFIG.combat.arrestTouchRadiusPx) {
+      if (playerDistance <= GAME_CONFIG.combat.arrestTouchRadiusPx) {
         arrestingOfficer = enemy;
         enemy.facing = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-      } else if (seesPlayer || distToPlayer <= 165) {
-        enemy.investigateTarget = { x: player.x, y: player.y };
-        enemy.investigateTimer = Math.max(enemy.investigateTimer, 5.0);
+      } else if (seesPlayer || playerDistance <= 165) {
+        setInvestigateTarget(enemy, player.x, player.y, 5);
       }
     } else if (lethalAuthorized && enemy.alertState === 'combat' && enemy.aggro >= 1.0) {
       if (enemy.attackWindup > 0) {
@@ -211,7 +217,7 @@ export function updateEnemiesSystem(hooks, dt) {
           continue;
         }
       }
-      if (clearShot && distToPlayer <= attackRange && enemy.attackCooldown <= 0 && activeAttackers < 2) {
+      if (clearShot && playerDistance <= attackRange && enemy.attackCooldown <= 0 && activeAttackers < 2) {
         activeAttackers++;
         enemy.attackWindup = enemy.archetype === 'cop' ? 0.85 : enemy.archetype === 'enforcer' ? 0.72 : 0.6;
         enemy.attackTelegraphTarget = { x: player.x, y: player.y };
@@ -227,7 +233,7 @@ export function updateEnemiesSystem(hooks, dt) {
       baseSpeed: enemy.speed, archetype: enemy.archetype, alertState: enemy.alertState,
       notorietyTier, ghostEnemySpeedMult: madmanMods.enemySpeedMult,
     });
-    if (pursuingArrest && distToPlayer <= GAME_CONFIG.combat.arrestTouchRadiusPx) {
+    if (pursuingArrest && playerDistance <= GAME_CONFIG.combat.arrestTouchRadiusPx) {
       enemy.vx = 0; enemy.vy = 0;
     } else {
       stepEnemyMovement(floor, enemy, goalTile, moveSpeed, dt);
@@ -269,6 +275,7 @@ function updateBankerWitness(hooks, enemies, clerk, seesPlayer, dt) {
       const rate = 1.4 * madmanMods.detectSpeedMult;
       clerk.suspicion = Math.min(1, clerk.suspicion + rate * dt);
       clerk.reportedCrimePos = { x: player.x, y: player.y };
+      setInvestigateTarget(clerk, player.x, player.y, 4);
     }
 
     if (clerk.suspicion >= 0.35 && clerk.alertState === 'unaware') {
@@ -298,6 +305,7 @@ function updateBankerWitness(hooks, enemies, clerk, seesPlayer, dt) {
     clerk.suspicion = Math.max(0, clerk.suspicion - dt * 0.35);
     if (clerk.suspicion <= 0.05 && clerk.alertState !== 'unaware') {
       clerk.alertState = 'unaware';
+      clerk.investigateTarget = null;
     }
   }
 
@@ -316,9 +324,8 @@ function updateBankerWitness(hooks, enemies, clerk, seesPlayer, dt) {
         clerk.reportingTargetId = null;
 
         const crimePos = clerk.reportedCrimePos || { x: player.x, y: player.y };
-        targetOfficer.investigateTarget = crimePos;
+        setInvestigateTarget(targetOfficer, crimePos.x, crimePos.y, 10);
         targetOfficer.lastKnownCrimePos = crimePos;
-        targetOfficer.investigateTimer = 10.0;
         targetOfficer.suspicion = 1.0;
         targetOfficer.aggro = Math.min(1, Math.max(targetOfficer.aggro, 0.55));
         if (targetOfficer.alertState === 'unaware' || targetOfficer.alertState === 'suspicious') {

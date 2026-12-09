@@ -1,6 +1,5 @@
 import { TILE_SIZE } from '../data/gameData.js';
 import { soundEngine } from './audio.js';
-import { updateFogOfWar } from './fogOfWar.js';
 
 export function switchEngineFloor(engine, targetFloor, tx, ty, doorTx, doorTy) {
   if (!engine.map || !engine.map.floors[targetFloor]) return false;
@@ -37,7 +36,6 @@ export function switchEngineFloor(engine, targetFloor, tx, ty, doorTx, doorTy) {
   engine.setBanner(`Entered ${floor.name}`, 2);
   soundEngine.playDoor(true);
   engine.pushHud();
-  updateFogOfWar(engine, true);
   engine.requestMissionCheckpoint();
   return true;
 }

@@ -4,6 +4,10 @@ import { TILE_SIZE } from '../data/gameData.js';
 import { isHidingSpotKind } from '../mechanics/rules.js';
 import { findPathAStar, isTileWalkableForAI } from './astar.js';
 import { isInteriorFloorTile } from './floorBuilder.js';
+import {
+  cameraViewIsObstructed,
+  validateSingleDoorOpenings,
+} from './mapValidationRules.js';
 import { isWallTile } from '../data/tileMaterials.js';
 
 /**
@@ -161,6 +165,8 @@ export function validateMissionMap(map) {
       }
     }
 
+    violations.push(...validateSingleDoorOpenings(floor));
+
     let hidingSpotCount = 0;
 
     for (const item of floor.interactables) {
@@ -316,6 +322,11 @@ export function validateMissionMap(map) {
         if (!isWallTile(tile) || !adjInterior) {
           violations.push(
             `Floor ${floor.code} camera (${hz.id}) at (${hz.tx},${hz.ty}) must be mounted on a solid wall tile adjacent to enclosed interior ("${String(tile)}").`
+          );
+        }
+        if (cameraViewIsObstructed(hz, occupiedProps, occupiedInteractables)) {
+          violations.push(
+            `Floor ${floor.code} camera (${hz.id}) has an asset blocking its view.`
           );
         }
       } else if (!isInteriorFloorTile(tile) || exterior.has(`${hz.tx},${hz.ty}`)) {

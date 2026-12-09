@@ -22,7 +22,6 @@ import {
 import { updateHazardsSystem } from './hazardSystem.js';
 import { updateAutomaticInteractions } from './automaticInteractions.js';
 import { switchEngineFloor } from './floorTransitions.js';
-import { resetMissionFog, updateFogOfWar } from './fogOfWar.js';
 import {
   beginEngineOutroExfil,
   createIntroCinematic,
@@ -97,7 +96,6 @@ export class HeistSimulationEngine {
     this.decoys = []; this.smokes = []; this.projectiles = [];
     this.ripples = []; this.particles = []; this.floatTexts = [];
     this.hudSyncTimer = 0; this.lastFrameTs = 0; this.rafId = null;
-    this.fogUpdateTimer = 0;
     this.checkpointTimer = 30;
     this.currentEmail = null;
     this.lastCheckpointAt = null;
@@ -182,7 +180,6 @@ export class HeistSimulationEngine {
     this.isRepeatSeed = completedSeeds.includes(email.seed);
     this.intelOwned = new Set(Object.entries(purchasedIntel).filter(([, v]) => Boolean(v)).map(([k]) => k));
     this.map = generateMissionMap(email, purchasedIntel);
-    resetMissionFog(this.map);
     this.floorIndex = 0;
     this.renderer.invalidateCache();
     this.equippedLoadout = [...(progression.equippedLoadout || ['combat_knife', 'lockpick', 'decoy'])];
@@ -218,7 +215,6 @@ export class HeistSimulationEngine {
     soundEngine.playVanEngine('arrive');
     this.setBanner(`${this.map.archetypeLabel} - Arrival in Progress`, 1.9);
     this.pushHud();
-    updateFogOfWar(this, true);
     this.requestMissionCheckpoint();
   }
 
@@ -446,9 +442,6 @@ export class HeistSimulationEngine {
       updatePlayerMovement(this, moveX, moveY, holdingRun, dt);
       updateAutomaticInteractions(this);
     }
-    this.fogUpdateTimer -= dt;
-    if (this.fogUpdateTimer <= 0) updateFogOfWar(this, true);
-
     updateHazardsSystem(this.hooks, worldDt);
     updateEnemiesSystem(this.hooks, worldDt);
     updateProjectilesAndGadgets(this, worldDt);

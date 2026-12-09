@@ -197,6 +197,22 @@ test('Generated props, interactables, hazards, and patrols remain non-overlappin
       for (const hazard of floor.hazards) {
         if (hazard.kind !== 'camera') {
           assert.equal(occupied.has(`${hazard.tx},${hazard.ty}`), false);
+          continue;
+        }
+        const sightX = hazard.tx + hazard.wallDx;
+        const sightY = hazard.ty + hazard.wallDy;
+        assert.equal(occupied.has(`${sightX},${sightY}`), false);
+        assert.equal(
+          occupied.has(`${sightX + hazard.wallDx},${sightY + hazard.wallDy}`),
+          false
+        );
+      }
+      for (let ty = 0; ty < floor.height; ty++) {
+        for (let tx = 0; tx < floor.width; tx++) {
+          const doorKinds = ['door_closed', 'door_open', 'door_locked'];
+          if (!doorKinds.includes(floor.tiles[ty][tx])) continue;
+          assert.equal(doorKinds.includes(floor.tiles[ty]?.[tx - 1]), false);
+          assert.equal(doorKinds.includes(floor.tiles[ty - 1]?.[tx]), false);
         }
       }
     }

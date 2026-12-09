@@ -28,12 +28,10 @@ export function buildClocktowerGallery(tiles, isGround, base, accent, rng) {
   setTileSafe(tiles, 20, 10, isGround ? 'door_closed' : 'door_locked');
   setTileSafe(tiles, 20, 15, 'door_open');
   setTileSafe(tiles, 14, 6, isGround ? 'door_closed' : 'door_locked');
-  setTileSafe(tiles, 15, 6, 'door_open');
 
   if (isGround) {
     paintExteriorStreet(tiles);
     setTileSafe(tiles, 14, 17, 'door_open');
-    setTileSafe(tiles, 15, 17, 'door_open');
     setTileSafe(tiles, 24, 17, 'door_locked');
   }
 

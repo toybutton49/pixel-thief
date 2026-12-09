@@ -413,6 +413,9 @@ export function downloadSaveFile(file) {
 
 export function saveMissionCheckpoint(checkpoint) {
   const stored = JSON.parse(JSON.stringify(checkpoint));
+  for (const floor of stored.map?.floors || []) {
+    delete floor.exploredTiles;
+  }
   writeStorageItem(MISSION_STORAGE_KEY, JSON.stringify(stored), 'Checkpoint saved.');
   stored.persisted = lastSaveStatus.ok && lastSaveStatus.persistent;
   stored.persistenceMessage = lastSaveStatus.message;
@@ -457,6 +460,14 @@ export function loadMissionCheckpoint() {
     }
     return {
       ...checkpoint,
+      map: {
+        ...checkpoint.map,
+        floors: checkpoint.map.floors.map((floor) => {
+          const cleanFloor = { ...floor };
+          delete cleanFloor.exploredTiles;
+          return cleanFloor;
+        }),
+      },
       settings: sanitizeLoadedSettings(checkpoint.settings),
     };
   } catch {

@@ -20,9 +20,6 @@ export const GAME_CONFIG = {
   rendering: {
     pickupScale: 0.62,
     actorScale: 0.88,
-    fogRevealRadiusTiles: 5.5,
-    fogUpdateIntervalSec: 0.1,
-    fogUnexploredAlpha: 1,
   },
 
   overlays: {

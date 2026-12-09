@@ -7,10 +7,6 @@ import {
   generateProceduralEmail,
 } from '../../src/game/data/gameData.js';
 import { updateAutomaticInteractions } from '../../src/game/engine/automaticInteractions.js';
-import {
-  resetMissionFog,
-  updateFogOfWar,
-} from '../../src/game/engine/fogOfWar.js';
 import { resolvePrimaryInteraction } from '../../src/game/engine/interactionResolver.js';
 import { stepEnemyMovement } from '../../src/game/engine/npcMovement.js';
 import {
@@ -425,33 +421,6 @@ test('The main vault remains hidden until the fourth manual key is collected', (
     0
   );
   assert.ok(primaryDraws > 0);
-});
-
-test('Exploration fog reveals nearby tiles and remembers previously explored areas', () => {
-  const floor = {
-    width: 14,
-    height: 10,
-    tiles: Array.from({ length: 10 }, () => Array(14).fill('floor_tile')),
-    exploredTiles: {},
-  };
-  const engine = {
-    player: { x: 48, y: 48 },
-    fogUpdateTimer: 0,
-    getCurrentFloor: () => floor,
-  };
-
-  updateFogOfWar(engine, true);
-  assert.equal(Boolean(floor.exploredTiles['1,1']), true);
-  assert.equal(Boolean(floor.exploredTiles['12,8']), false);
-  const exploredBeforeMove = { ...floor.exploredTiles };
-  engine.player.x = 12 * 32 + 16;
-  engine.player.y = 8 * 32 + 16;
-  updateFogOfWar(engine, true);
-  assert.equal(Boolean(floor.exploredTiles['12,8']), true);
-  assert.equal(Boolean(floor.exploredTiles['1,1']), true);
-  assert.ok(Object.keys(exploredBeforeMove).length > 0);
-  resetMissionFog({ floors: [floor] });
-  assert.deepEqual(floor.exploredTiles, {});
 });
 
 test('Generated maps use brick, smooth walls, and multiple floor materials', () => {

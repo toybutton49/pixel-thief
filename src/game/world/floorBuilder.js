@@ -144,7 +144,6 @@ export function createEmptyFloor(index, code, name, width, height) {
     enemies: [],
     bloodDecals: [],
     doorAnims: {},
-    exploredTiles: {},
     alarmsDisabled: false,
     blackoutTimer: 0,
   };

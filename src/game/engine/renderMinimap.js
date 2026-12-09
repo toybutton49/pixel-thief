@@ -1,6 +1,5 @@
 import { TILE_SIZE } from '../data/gameData.js';
 import { isWallTile } from '../data/tileMaterials.js';
-import { isTileExplored } from './fogOfWar.js';
 
 const minimapCache = new WeakMap();
 
@@ -46,30 +45,16 @@ export function drawMinimap(ctx, hooks, viewWidth, viewHeight) {
     minimapCache.set(floor, base);
   }
   ctx.drawImage(base, ox - 6, oy - 6);
-  for (let ty = 0; ty < floor.height; ty++) {
-    for (let tx = 0; tx < floor.width; tx++) {
-      if (isTileExplored(floor, tx, ty)) continue;
-      ctx.fillStyle = '#02060e';
-      ctx.fillRect(ox + tx * scale, oy + ty * scale, scale + 0.5, scale + 0.5);
-    }
-  }
-  for (let ty = 0; ty < floor.height; ty++) {
-    for (let tx = 0; tx < floor.width; tx++) {
-      if (!isTileExplored(floor, tx, ty)) continue;
-      const tile = floor.tiles[ty][tx];
-      if (tile === 'door_locked') ctx.fillStyle = '#A78BFA';
-      else if (tile === 'door_closed') ctx.fillStyle = '#2DD4BF';
-      else if (tile === 'door_open') ctx.fillStyle = '#5EEAD4';
-      else continue;
-      ctx.fillRect(ox + tx * scale, oy + ty * scale, scale, scale);
-    }
+  for (const doorKey of Object.keys(floor.doorAnims || {})) {
+    const comma = doorKey.indexOf(',');
+    const tx = Number(doorKey.slice(0, comma));
+    const ty = Number(doorKey.slice(comma + 1));
+    const tile = floor.tiles[ty]?.[tx];
+    if (tile !== 'door_closed' && tile !== 'door_open') continue;
+    ctx.fillStyle = tile === 'door_open' ? '#5EEAD4' : '#2DD4BF';
+    ctx.fillRect(ox + tx * scale, oy + ty * scale, scale, scale);
   }
   for (const enemy of floor.enemies) {
-    if (!isTileExplored(
-      floor,
-      Math.floor(enemy.x / TILE_SIZE),
-      Math.floor(enemy.y / TILE_SIZE)
-    )) continue;
     if (
       enemy.isDown ||
       (!intelOwned.has('patrols') &&

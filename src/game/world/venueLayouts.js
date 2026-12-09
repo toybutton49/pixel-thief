@@ -31,7 +31,6 @@ export function buildHighStreetStorefront(tiles, isGround, base, accent, rng) {
   if (isGround) {
     paintExteriorStreet(tiles);
     setTileSafe(tiles, 14, 17, 'door_open');
-    setTileSafe(tiles, 15, 17, 'door_open');
     setTileSafe(tiles, 24, 17, 'door_locked');
   }
 

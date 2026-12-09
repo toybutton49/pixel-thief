@@ -43,7 +43,6 @@ function buildCourtyardWings(tiles, isGround, base, accent, rng) {
   if (isGround) {
     paintExteriorStreet(tiles);
     setTileSafe(tiles, 14, 17, 'door_open');
-    setTileSafe(tiles, 15, 17, 'door_open');
     setTileSafe(tiles, 6, 17, 'door_locked');
   }
 

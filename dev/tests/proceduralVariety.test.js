@@ -22,10 +22,10 @@ test('The single interaction model has no assistance compatibility setting', () 
   assert.equal(GAME_CONFIG.navigation.interactionRadiusPx, 46);
 });
 
-test('Fog of war is opaque enough to conceal unexplored rooms', () => {
-  assert.equal(GAME_CONFIG.rendering.fogUnexploredAlpha, 1);
+test('Rendering keeps the full mission world visible without fog state', () => {
+  assert.equal(Object.hasOwn(GAME_CONFIG.rendering, 'fogUnexploredAlpha'), false);
   assert.equal(
-    Object.hasOwn(GAME_CONFIG.rendering, 'fogExploredAlpha'),
+    Object.keys(GAME_CONFIG.rendering).some((key) => key.toLowerCase().startsWith('fog')),
     false
   );
 });

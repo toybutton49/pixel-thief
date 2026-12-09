@@ -19,7 +19,6 @@ import {
 import { drawMinimap } from './renderMinimap.js';
 import { drawMissionOverview } from './renderOverview.js';
 import { drawInteractionMarkers } from './renderInteractions.js';
-import { drawWorldFog } from './fogOfWar.js';
 
 /**
  * Top-level Canvas2D 32x32 Renderer coordinating world, entities, VFX, vignettes, and minimap.
@@ -125,7 +124,6 @@ export class HeistRenderer {
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.globalAlpha = 1;
-    if (mode !== 'title') drawWorldFog(ctx, floor);
     drawInteractionMarkers(ctx, floor, hooks, elapsed);
     ctx.restore();
 

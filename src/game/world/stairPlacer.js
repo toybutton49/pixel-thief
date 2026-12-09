@@ -18,6 +18,10 @@ function coordKey(tx, ty) {
   return `${tx},${ty}`;
 }
 
+function isDoorTile(tile) {
+  return tile === 'door_closed' || tile === 'door_open' || tile === 'door_locked';
+}
+
 function canReachLocally(tiles, start, goal, maxDist = 20) {
   const seen = new Set([coordKey(start.tx, start.ty)]);
   const q = [{ tx: start.tx, ty: start.ty, d: 0 }];
@@ -65,6 +69,10 @@ function tryEncloseAt(floor, tx, ty, stairTile, reserved) {
     if (!isInteriorFloorTile(tiles[doorTy]?.[doorTx])) continue;
     if (!isInteriorFloorTile(tiles[landTy]?.[landTx])) continue;
     if (reserved.has(coordKey(doorTx, doorTy)) || reserved.has(coordKey(landTx, landTy))) continue;
+    const doorTouchesExistingDoor = CARDINAL_DIRS.some(([dx, dy]) =>
+      isDoorTile(tiles[doorTy + dy]?.[doorTx + dx])
+    );
+    if (doorTouchesExistingDoor) continue;
 
     // Collect the other 3 cardinal sides around (tx, ty) that must be solid walls
     const otherSides = [];

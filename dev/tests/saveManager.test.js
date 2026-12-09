@@ -92,6 +92,7 @@ test('Mission checkpoints round-trip and discard malformed storage', async () =>
         enemies: [],
         hazards: [],
         stairs: [],
+        exploredTiles: { '1,1': true },
       }],
     },
     floorIndex: 0,
@@ -104,6 +105,10 @@ test('Mission checkpoints round-trip and discard malformed storage', async () =>
 
   saves.saveMissionCheckpoint(checkpoint);
   assert.equal(saves.loadMissionCheckpoint().saveKind, 'manual');
+  assert.equal(
+    Object.hasOwn(saves.loadMissionCheckpoint().map.floors[0], 'exploredTiles'),
+    false
+  );
   assert.equal(saves.loadMissionCheckpoint().settings.controlPrompts, 'gamepad');
   assert.equal(
     Object.hasOwn(saves.loadMissionCheckpoint().settings, 'interactionAssist'),
