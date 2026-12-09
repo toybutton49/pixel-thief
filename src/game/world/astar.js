@@ -8,6 +8,8 @@ import { isWallTile } from '../data/tileMaterials.js';
 
 export function isTileWalkableForAI(tile) {
   return (
+    tile !== undefined &&
+    tile !== null &&
     tile !== 'void' &&
     !isWallTile(tile) &&
     tile !== 'shutter_closed' &&
@@ -19,6 +21,8 @@ export function isTileWalkableForAI(tile) {
 
 export function isTileWalkableForPlayer(tile) {
   return (
+    tile !== undefined &&
+    tile !== null &&
     tile !== 'void' &&
     !isWallTile(tile) &&
     tile !== 'shutter_closed' &&

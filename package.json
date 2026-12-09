@@ -9,8 +9,11 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && node scripts/pack-standalone.mjs",
-    "electron:dir": "npm run build && electron-builder --dir --win --x64",
-    "electron:portable": "npm run build && electron-builder --win portable --x64 && node scripts/finalize-release.mjs",
+    "electron:icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-windows-icon.ps1",
+    "electron:dir": "npm run build && npm run electron:icons && electron-builder --dir --win --x64",
+    "electron:portable": "npm run build && npm run electron:icons && electron-builder --win portable --x64 && node scripts/finalize-release.mjs",
+    "release:github-assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-github-release.ps1",
+    "electron:release": "npm run electron:portable && npm run release:github-assets",
     "preview": "vite preview",
     "clean": "node scripts/clean.mjs",
     "lint": "node scripts/lint.mjs",
@@ -36,7 +39,6 @@
     "files": [
       "electron/**/*",
       "dist/PixelThief.html",
-      "public/pixel-thief-logo.png",
       "public/pixel-thief-logo.jpg",
       "package.json",
       "!node_modules/**/*"
@@ -45,7 +47,7 @@
       "output": "release"
     },
     "win": {
-      "icon": "public/pixel-thief-logo.png",
+      "icon": "build/pixel-thief-icon.ico",
       "requestedExecutionLevel": "asInvoker",
       "target": [
         {

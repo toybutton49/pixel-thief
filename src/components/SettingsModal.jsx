@@ -32,7 +32,9 @@ function readableKey(code) {
   if (code === 'Space') return 'Space';
   if (code === 'Escape') return 'Esc';
   if (code === 'ShiftLeft') return 'Left Shift';
-  return code.replace(/^Key/, '').replace(/^Digit/, '');
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
 }
 
 function swapBinding(current, action, nextValue) {
@@ -104,12 +106,6 @@ export function SettingsModal({ settings, onChange, onClose }) {
               })
             }
             value={settings.soundWaveContrast === 'high' ? 'High' : 'Standard'}
-          />
-          <SettingToggle
-            title="Interaction Assistance"
-            detail="Extend interaction reach for doors and props"
-            onClick={() => onChange({ interactionAssist: !settings.interactionAssist })}
-            value={settings.interactionAssist ? 'Assisted' : 'Precise'}
           />
           <SettingToggle
             title="Floor Minimap"

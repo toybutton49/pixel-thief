@@ -1,5 +1,4 @@
 import { createActorSprites } from './actorSprites.js';
-import { applyDropInArtOverrides } from './assetManifest.js';
 import {
   createExtraInteractiveSprites,
   createLandmarkDecorSprites,
@@ -15,12 +14,12 @@ import { createMaterialSprites } from './materialSprites.js';
 import { applyEmbeddedStaticArt } from './staticArt.js';
 
 /**
- * Builds and caches the 32x32 16-bit procedural sprite bank with optional drop-in PNG overrides.
+ * Builds and caches the 32x32 16-bit procedural and embedded sprite bank.
  */
 
 let cachedBank = null;
 
-export function getSpriteBank(onDropInLoaded) {
+export function getSpriteBank(onSpritesLoaded) {
   if (!cachedBank) {
     const actors = createActorSprites();
     const pickups = createPickupAndVanSprites();
@@ -58,8 +57,7 @@ export function getSpriteBank(onDropInLoaded) {
       vaultKeySprites: createVaultKeySprites(),
       vanSprite: pickups.vanSprite,
     };
-    void applyDropInArtOverrides(cachedBank, onDropInLoaded);
-    applyEmbeddedStaticArt(cachedBank, onDropInLoaded);
+    applyEmbeddedStaticArt(cachedBank, onSpritesLoaded);
   }
   return cachedBank;
 }

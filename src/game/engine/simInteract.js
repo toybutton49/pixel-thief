@@ -173,7 +173,8 @@ export function handlePrimaryInteract(engine) {
     engine.skillMods,
     usedLockpick,
     engine.intelOwned.has('security_codes'),
-    engine.madmanMods.timingZoneBonus
+    engine.madmanMods.timingZoneBonus,
+    item.pinsRequired
   );
 }
 

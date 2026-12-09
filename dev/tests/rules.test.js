@@ -97,9 +97,10 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
           }
         }
         for (const st of fl.stairs || []) {
-          const expectedDirection = fl.index === 0
-            ? (district === 'suburbs' ? 'up' : 'down')
-            : (district === 'suburbs' ? 'down' : 'up');
+          const enteringDeeperFloor = st.targetFloor > fl.index;
+          const expectedDirection = district === 'suburbs'
+            ? (enteringDeeperFloor ? 'up' : 'down')
+            : (enteringDeeperFloor ? 'down' : 'up');
           const adj = [
             fl.tiles[st.ty - 1]?.[st.tx],
             fl.tiles[st.ty + 1]?.[st.tx],
@@ -118,12 +119,14 @@ test('Procedural engine generates 16 distinct enclosed Robintown venues with ran
       }
       assert.equal(totalKeys, 4, `Map ${arch.id} must spawn exactly 4 total Vault Keys`);
       assert.equal(keyIds.size, 4, `Map ${arch.id} must spawn 4 distinct color-coded Vault Keys`);
-      const f1Keys = (map.floors[0].vaultKeyPickups || []).length;
-      const f2Keys = (map.floors[1].vaultKeyPickups || []).length;
-      observedKeySplits.add(`${f1Keys}/${f2Keys}`);
+      observedKeySplits.add(
+        map.floors.map((floor) => floor.vaultKeyPickups.length).join('/')
+      );
       assert.ok(medkitTotal >= 1, `Map ${arch.id} must include at least one first-aid medkit station`);
 
-      const primary = map.floors[1].interactables.find((i) => i.isPrimary);
+      const primary = map.floors
+        .flatMap((floor) => floor.interactables)
+        .find((item) => item.isPrimary);
       assert.ok(primary, 'Primary objective must exist on upper/vault floor');
       assert.equal(primary.kind, objMode.primaryKind);
       observedPrimaryKinds.add(primary.kind);
@@ -384,6 +387,24 @@ test('Economy & anti-grief XP block defeat farming, cap XP, and nerf repeat seed
   });
   assert.ok(firstWin.xpEarned <= MAX_MISSION_XP);
   assert.ok(repeatWin.xpEarned < firstWin.xpEarned * 0.35);
+
+  const inclusiveLoot = calculateExtractionPayout({
+    outcome: 'victory',
+    primaryComplete: true,
+    sideComplete: true,
+    primaryPayout: 2000,
+    sideBonusPayout: 500,
+    carriedLoot: 2800,
+    looseCashPicked: 0,
+    safesCracked: 0,
+    securityDevicesDisabled: 0,
+    missionMadmanScore: 50,
+    madmanFenceMult: 1,
+    mods,
+    isRepeatSeed: false,
+  });
+  assert.equal(inclusiveLoot.grossCash, 2800);
+  assert.equal(inclusiveLoot.netCash, 2660);
 });
 
 test('Heat-gated cop movement prevents running at low Heat and accelerates at high Heat', () => {
@@ -457,6 +478,34 @@ test('Skill modifiers, shop goals, stealth LOS, timing locks, and 3-slot save ro
   const ch = createTimingChallenge('safe_1', 'Test Safe', 'safe', 1, mods, true, false, 0);
   const inside = stepTimingAttempt({ ...ch, cursorPos: (ch.sweetStart + ch.sweetEnd) / 2 });
   assert.equal(inside.result, 'completed');
+  const multiPin = createTimingChallenge(
+    'vault_1',
+    'Test Vault',
+    'vault_terminal',
+    2,
+    mods,
+    false,
+    false,
+    0,
+    3
+  );
+  assert.equal(multiPin.totalPins, 3);
+  const pinOne = stepTimingAttempt({
+    ...multiPin,
+    cursorPos: (multiPin.sweetStart + multiPin.sweetEnd) / 2,
+  });
+  assert.equal(pinOne.result, 'pin_cleared');
+  assert.equal(pinOne.next.currentPin, 2);
+  const pinTwo = stepTimingAttempt({
+    ...pinOne.next,
+    cursorPos: (pinOne.next.sweetStart + pinOne.next.sweetEnd) / 2,
+  });
+  assert.equal(pinTwo.result, 'pin_cleared');
+  const pinThree = stepTimingAttempt({
+    ...pinTwo.next,
+    cursorPos: (pinTwo.next.sweetStart + pinTwo.next.sweetEnd) / 2,
+  });
+  assert.equal(pinThree.result, 'completed');
 
   const prog = createInitialProgression();
   const saveObj = buildSaveFile(1, 'Test Slot 1', prog, DEFAULT_SETTINGS);

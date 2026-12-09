@@ -66,17 +66,20 @@ export function validateMissionMap(map) {
     return { valid: false, violations };
   }
 
-  const f1 = map.floors[0];
-  const f2 = map.floors[1];
+  const groundFloor = map.floors[map.extractionFloorIndex ?? 0];
+  if (!groundFloor) {
+    violations.push('Map is missing the extraction floor.');
+    return { valid: false, violations };
+  }
 
-  const spawnTile = f1.tiles[map.spawn.ty]?.[map.spawn.tx];
+  const spawnTile = groundFloor.tiles[map.spawn.ty]?.[map.spawn.tx];
   if (spawnTile !== 'street' && spawnTile !== 'extraction') {
     violations.push(
       `Spawn tile (${map.spawn.tx},${map.spawn.ty}) must be exterior street, got ${String(spawnTile)}.`
     );
   }
   for (const ex of map.extractionZone) {
-    const t = f1.tiles[ex.ty]?.[ex.tx];
+    const t = groundFloor.tiles[ex.ty]?.[ex.tx];
     if (t !== 'extraction') {
       violations.push(
         `Extraction tile (${ex.tx},${ex.ty}) must be extraction, got ${String(t)}.`
@@ -371,58 +374,99 @@ export function validateMissionMap(map) {
   }
 
   const extractTarget = map.extractionZone[0];
-  if (extractTarget && findPathAStar(f1.tiles, map.spawn, extractTarget, false).length === 0) {
+  if (
+    extractTarget &&
+    findPathAStar(groundFloor.tiles, map.spawn, extractTarget, false).length === 0
+  ) {
     violations.push('1F spawn cannot reach extraction zone.');
   }
 
-  const mainStair1F = f1.stairs[0];
-  if (!mainStair1F) {
-    violations.push('1F is missing stairs to upper/vault floor.');
-  } else {
-    const pathToStair = findPathAStar(
-      f1.tiles,
-      map.spawn,
-      { tx: mainStair1F.tx, ty: mainStair1F.ty },
-      true
+  const entryPoints = new Map([[0, { tx: map.spawn.tx, ty: map.spawn.ty }]]);
+  for (let floorIndex = 0; floorIndex < map.floors.length - 1; floorIndex++) {
+    const lower = map.floors[floorIndex];
+    const upper = map.floors[floorIndex + 1];
+    const mainConnection = lower.stairs.find(
+      (stair) =>
+        stair.route === 'main' && stair.targetFloor === upper.index
     );
-    if (pathToStair.length === 0) {
-      violations.push('1F spawn has no A* path to main stairwell.');
+    const serviceConnection = lower.stairs.find(
+      (stair) =>
+        stair.route === 'service' && stair.targetFloor === upper.index
+    );
+    if (!mainConnection || !serviceConnection) {
+      violations.push(
+        `${lower.code} is missing complete stairs to ${upper.code}.`
+      );
+      continue;
     }
-
-    const arrival = {
-      tx: mainStair1F.targetLandingTx !== undefined ? mainStair1F.targetLandingTx : mainStair1F.targetTx,
-      ty: mainStair1F.targetLandingTy !== undefined ? mainStair1F.targetLandingTy : mainStair1F.targetTy,
+    const reciprocal = upper.stairs.find(
+      (stair) =>
+        stair.connectionId === mainConnection.connectionId &&
+        stair.targetFloor === lower.index
+    );
+    if (!reciprocal) {
+      violations.push(
+        `${lower.code}/${upper.code} main stair connection is not reciprocal.`
+      );
+      continue;
+    }
+    const upperEntry = {
+      tx:
+        mainConnection.targetLandingTx ??
+        mainConnection.targetTx,
+      ty:
+        mainConnection.targetLandingTy ??
+        mainConnection.targetTy,
     };
-    const primaryF2 = f2.interactables.find((i) => i.isPrimary);
-    const primaryF1 = f1.interactables.find((i) => i.isPrimary);
-    const sideF2 = f2.interactables.find((i) => i.isSideObjective);
-    const sideF1 = f1.interactables.find((i) => i.isSideObjective);
+    entryPoints.set(upper.index, upperEntry);
+    const lowerEntry = entryPoints.get(lower.index);
+    if (
+      lowerEntry &&
+      findPathAStar(
+        lower.tiles,
+        lowerEntry,
+        { tx: mainConnection.tx, ty: mainConnection.ty },
+        true
+      ).length === 0
+    ) {
+      violations.push(
+        `${lower.code} entry cannot reach the main stairs to ${upper.code}.`
+      );
+    }
+  }
 
-    if (primaryF2 && findPathAStar(f2.tiles, arrival, { tx: primaryF2.tx, ty: primaryF2.ty }, true).length === 0) {
-      violations.push('2F/B1 arrival stair has no A* path to primary objective.');
+  for (const floor of map.floors) {
+    const entry = entryPoints.get(floor.index);
+    if (!entry) {
+      violations.push(`${floor.code} has no reachable vertical entry point.`);
+      continue;
     }
-    if (primaryF1 && findPathAStar(f1.tiles, map.spawn, { tx: primaryF1.tx, ty: primaryF1.ty }, true).length === 0) {
-      violations.push('1F spawn has no A* path to primary objective.');
-    }
-    if (sideF2 && findPathAStar(f2.tiles, arrival, { tx: sideF2.tx, ty: sideF2.ty }, true).length === 0) {
-      violations.push('2F/B1 arrival stair has no A* path to side objective.');
-    }
-    if (sideF1 && findPathAStar(f1.tiles, map.spawn, { tx: sideF1.tx, ty: sideF1.ty }, true).length === 0) {
-      violations.push('1F spawn has no A* path to side objective.');
-    }
-
-    for (const vk of f1.vaultKeyPickups || []) {
-      const tx = Math.floor(vk.x / TILE_SIZE);
-      const ty = Math.floor(vk.y / TILE_SIZE);
-      if (findPathAStar(f1.tiles, map.spawn, { tx, ty }, true).length === 0) {
-        violations.push(`1F spawn has no A* path to Vault Key ${vk.keyId}.`);
+    const requiredItems = floor.interactables.filter(
+      (item) => item.isPrimary || item.isSideObjective
+    );
+    for (const item of requiredItems) {
+      if (
+        findPathAStar(
+          floor.tiles,
+          entry,
+          { tx: item.tx, ty: item.ty },
+          true
+        ).length === 0
+      ) {
+        violations.push(
+          `${floor.code} entry has no A* path to ${item.isPrimary ? 'primary' : 'side'} target ${item.label}.`
+        );
       }
     }
-    for (const vk of f2.vaultKeyPickups || []) {
-      const tx = Math.floor(vk.x / TILE_SIZE);
-      const ty = Math.floor(vk.y / TILE_SIZE);
-      if (findPathAStar(f2.tiles, arrival, { tx, ty }, true).length === 0) {
-        violations.push(`2F/B1 arrival stair has no A* path to Vault Key ${vk.keyId}.`);
+    for (const key of floor.vaultKeyPickups || []) {
+      const position = {
+        tx: Math.floor(key.x / TILE_SIZE),
+        ty: Math.floor(key.y / TILE_SIZE),
+      };
+      if (findPathAStar(floor.tiles, entry, position, true).length === 0) {
+        violations.push(
+          `${floor.code} entry has no A* path to Vault Key ${key.keyId}.`
+        );
       }
     }
   }

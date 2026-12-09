@@ -15,7 +15,6 @@ const STATIC_INTERACTABLE_ART = {
 };
 
 const STATIC_TILE_ART = {
-  wall: '/assets/pixel/tiles/wall.svg',
   floor_wood: '/assets/pixel/tiles/floor_wood.svg',
   floor_marble: '/assets/pixel/tiles/floor_marble.svg',
   floor_vault: '/assets/pixel/tiles/floor_vault.svg',

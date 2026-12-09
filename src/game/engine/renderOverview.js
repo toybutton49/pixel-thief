@@ -26,8 +26,11 @@ export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
   for (let ty = 0; ty < floor.height; ty++) {
     for (let tx = 0; tx < floor.width; tx++) {
       const tile = floor.tiles[ty][tx];
-      if (!isTileExplored(floor, tx, ty)) ctx.fillStyle = '#02060E';
-      else if (tile === 'void') ctx.fillStyle = '#0B1220';
+      if (!isTileExplored(floor, tx, ty)) {
+        ctx.fillStyle = '#02060E';
+        ctx.fillRect(x + tx * scale, y + ty * scale, scale, scale);
+        continue;
+      } else if (tile === 'void') ctx.fillStyle = '#0B1220';
       else if (tile === 'wall_brick') ctx.fillStyle = '#5B3322';
       else if (isWallTile(tile)) ctx.fillStyle = '#475569';
       else if (tile === 'door_locked') ctx.fillStyle = '#A78BFA';

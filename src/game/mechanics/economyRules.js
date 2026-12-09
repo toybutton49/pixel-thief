@@ -19,11 +19,13 @@ export function calculateExtractionPayout(params) {
   }
 
   const fenceMult = params.madmanFenceMult ?? params.ghostFenceMult ?? 1.0;
-  const fencedLoot = Math.round(
-    params.carriedLoot * params.mods.fenceValueMult * fenceMult
-  );
   const primary = params.primaryComplete ? params.primaryPayout : 0;
   const side = params.sideComplete ? params.sideBonusPayout : 0;
+  const objectiveLoot = primary + side;
+  const auxiliaryLoot = Math.max(0, params.carriedLoot - objectiveLoot);
+  const fencedLoot = Math.round(
+    auxiliaryLoot * params.mods.fenceValueMult * fenceMult
+  );
   const missionScore = params.missionMadmanScore ?? params.missionGhostScore ?? 0;
   const stealthBonus =
     missionScore >= eco.ghostBonusThreshold && params.primaryComplete ? eco.ghostBonusCash : 0;

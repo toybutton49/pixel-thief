@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE, XBOX_BUTTON_LABELS } from '../data/gameData.js';
 import { isTileOpaque } from '../world/astar.js';
 
@@ -20,7 +21,7 @@ export function drawInteractionMarkers(ctx, floor, hooks, elapsed) {
   const player = hooks.getPlayer();
   if (player.isHiddenInCabinet) return;
   const settings = hooks.getSettings();
-  const maximum = settings.interactionAssist === false ? 42 : 54;
+  const maximum = GAME_CONFIG.navigation.interactionRadiusPx;
   const primary = hooks.getPrimaryInteraction();
   const candidates = [];
   if (primary) {

@@ -1,6 +1,7 @@
 import { gameEventBus } from '../core/eventBus.js';
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import { GADGETS, TILE_SIZE } from '../data/gameData.js';
+import { hasLineOfSight, normalizeAngle } from '../mechanics/rules.js';
 import { isTileOpaque } from '../world/astar.js';
 import { soundEngine } from './audio.js';
 import { resolveCompletedInteractable } from './simInteract.js';
@@ -82,13 +83,23 @@ function performMeleeStrike(engine) {
   for (const enemy of floor.enemies) {
     if (enemy.isDown) continue;
     const dist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
-    if (dist <= GAME_CONFIG.combat.knifeRangePx) {
+    const angleToEnemy = Math.atan2(enemy.y - p.y, enemy.x - p.x);
+    const inAttackArc =
+      Math.abs(normalizeAngle(angleToEnemy - p.facing)) <=
+      GAME_CONFIG.combat.meleeArcRad;
+    if (
+      dist <= GAME_CONFIG.combat.knifeRangePx &&
+      inAttackArc &&
+      hasLineOfSight(floor.tiles, p, enemy)
+    ) {
       hitAny = true;
       if (isKnife) {
         engine.authorizeLethalForce('drew a blade on patrol');
         const unaware = enemy.alertState === 'unaware' || enemy.alertState === 'suspicious';
-        const attackAngle = Math.atan2(enemy.y - p.y, enemy.x - p.x);
-        const behindTarget = Math.cos(attackAngle - enemy.facing) > 0.35;
+        const enemyToPlayerAngle = angleToEnemy + Math.PI;
+        const behindTarget =
+          Math.cos(enemyToPlayerAngle - enemy.facing) <
+          -GAME_CONFIG.combat.backstabFacingDot;
         let baseDmg = unaware
           ? GAME_CONFIG.combat.knifeDamageUnaware
           : GAME_CONFIG.combat.knifeDamageAlerted;
@@ -399,6 +410,7 @@ export function updateProjectilesAndGadgets(engine, dt) {
           if (pr.isDart) {
             e.isDown = true;
             e.koTimer = pr.stunSec;
+            e.temporaryKnockout = true;
             e.alertState = 'unaware';
             engine.telemetry.enemiesNeutralized++;
             engine.addFloatText(e.x, e.y - 24, 'SLEEP KO', '#34D399');

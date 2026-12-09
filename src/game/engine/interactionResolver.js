@@ -44,6 +44,9 @@ function itemLabel(engine, item) {
     return `[${key}] ${getHidingSpotPrompt(item.kind, false)}`;
   }
   if (item.kind === 'vent_grate') return `[${key}] Slip Through Vent`;
+  if (item.kind === 'fuse_box' && engine.getCurrentFloor().blackoutTimer > 0) {
+    return `Power Offline: ${Math.ceil(engine.getCurrentFloor().blackoutTimer)}s`;
+  }
   if (item.kind === 'medkit_station') {
     return engine.player.hp >= engine.player.maxHp
       ? 'First-Aid Cabinet (Health Full)'
@@ -84,7 +87,7 @@ export function resolvePrimaryInteraction(engine) {
     );
   }
 
-  const radius = getInteractionRadius(engine);
+  const radius = getInteractionRadius();
   const candidates = [];
   const carriedBody = findCarriedBody(floor, player);
   const foundItem = findNearbyInteractable(floor, player, radius);

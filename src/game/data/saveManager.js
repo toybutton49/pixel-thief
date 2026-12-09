@@ -1,5 +1,10 @@
 import { GAME_CONFIG } from './gameConfig.js';
-import { createInitialProgression, DEFAULT_SETTINGS, TOWN_NAME } from './gameData.js';
+import {
+  createInitialProgression,
+  DEFAULT_SETTINGS,
+  generateProceduralEmail,
+  TOWN_NAME,
+} from './gameData.js';
 
 /**
  * Local 3-Slot Portable JSON Save Manager (no browser database lock-in).
@@ -11,13 +16,21 @@ const SAVE_FORMAT_VERSION = GAME_CONFIG.saveFormatVersion;
 
 const SLOT_STORAGE_KEY = 'pixel_thief_robintown_save_slots_v1';
 const MISSION_STORAGE_KEY = 'pixel_thief_robintown_checkpoint_v1';
+const PROGRESSION_STORAGE_KEY = 'pixel_thief_robintown_progression_v5';
+const SETTINGS_STORAGE_KEY = 'pixel_thief_robintown_settings_v5';
 let lastSaveStatus = { ok: true, persistent: true, message: 'Save storage ready.' };
 let storageAccessFailed = false;
 
-function browserStorage() {
+function storageProviders() {
   try {
-    if (!Object.prototype.hasOwnProperty.call(globalThis, 'window')) return null;
-    return globalThis.window.pixelThiefDesktopStorage || globalThis.window.localStorage;
+    if (!Object.prototype.hasOwnProperty.call(globalThis, 'window')) {
+      return { primary: null, fallback: null };
+    }
+    const window = globalThis.window;
+    return {
+      primary: window.pixelThiefDesktopStorage || window.localStorage || null,
+      fallback: window.pixelThiefDesktopStorage ? window.localStorage || null : null,
+    };
   } catch {
     storageAccessFailed = true;
     lastSaveStatus = {
@@ -25,7 +38,64 @@ function browserStorage() {
       persistent: false,
       message: 'Browser storage access was denied. Export a JSON backup.',
     };
+    return { primary: null, fallback: null };
+  }
+}
+
+function readStorageItem(key) {
+  const { primary, fallback } = storageProviders();
+  if (!primary) return null;
+  try {
+    const value = primary.getItem(key);
+    if (value !== null || !fallback) return value;
+    const legacyValue = fallback.getItem(key);
+    if (legacyValue === null) return null;
+    primary.setItem(key, legacyValue);
+    return legacyValue;
+  } catch {
+    storageAccessFailed = true;
+    lastSaveStatus = {
+      ok: false,
+      persistent: false,
+      message: 'The save folder could not be read.',
+    };
     return null;
+  }
+}
+
+function writeStorageItem(key, value, successMessage) {
+  const { primary } = storageProviders();
+  if (!primary) {
+    if (!storageAccessFailed) {
+      lastSaveStatus = { ok: true, persistent: false, message: 'In-memory storage only.' };
+    }
+    return lastSaveStatus.ok;
+  }
+  try {
+    primary.setItem(key, value);
+    lastSaveStatus = { ok: true, persistent: true, message: successMessage };
+    return true;
+  } catch {
+    lastSaveStatus = {
+      ok: false,
+      persistent: false,
+      message: 'The save folder is unavailable or full.',
+    };
+    return false;
+  }
+}
+
+function removeStorageItem(key) {
+  const { primary } = storageProviders();
+  if (!primary) return;
+  try {
+    primary.removeItem(key);
+  } catch {
+    lastSaveStatus = {
+      ok: false,
+      persistent: false,
+      message: 'The save file could not be removed.',
+    };
   }
 }
 
@@ -35,10 +105,8 @@ function readStoredSlots() {
   2: null,
   3: null,
   };
-  const storage = browserStorage();
-  if (!storage) return empty;
   try {
-    const raw = JSON.parse(storage.getItem(SLOT_STORAGE_KEY) || '{}');
+    const raw = JSON.parse(readStorageItem(SLOT_STORAGE_KEY) || '{}');
     for (const slotIndex of [1, 2, 3]) {
       const parsed = raw[slotIndex] ? parseSaveFile(JSON.stringify(raw[slotIndex])) : null;
       if (parsed?.ok && parsed.data.slot_index === slotIndex) {
@@ -54,28 +122,10 @@ function readStoredSlots() {
 const inMemorySlots = readStoredSlots();
 
 function persistSlots() {
-  const storage = browserStorage();
-  if (!storage) {
-    if (!storageAccessFailed) {
-      lastSaveStatus = { ok: true, persistent: false, message: 'In-memory storage only.' };
-    }
-    return !storageAccessFailed;
-  }
-  try {
-    storage.setItem(SLOT_STORAGE_KEY, JSON.stringify(inMemorySlots));
-    const message = globalThis.window?.pixelThiefDesktopStorage
-      ? 'Saved on this device.'
-      : 'Saved in this browser.';
-    lastSaveStatus = { ok: true, persistent: true, message };
-    return true;
-  } catch {
-    lastSaveStatus = {
-      ok: false,
-      persistent: false,
-      message: 'Browser storage is unavailable or full. Export a JSON backup.',
-    };
-    return false;
-  }
+  const message = globalThis.window?.pixelThiefDesktopStorage
+    ? 'Saved in the game save folder.'
+    : 'Saved in this browser.';
+  return writeStorageItem(SLOT_STORAGE_KEY, JSON.stringify(inMemorySlots), message);
 }
 
 export function getLastSaveStatus() {
@@ -143,7 +193,16 @@ function sanitizeLoadedProgression(raw) {
       Array.isArray(safeRaw.emails) &&
       safeRaw.emails.length > 0 &&
       safeRaw.emails.every(isValidStoredEmail)
-        ? safeRaw.emails
+        ? safeRaw.emails.map((email, index) => ({
+            ...generateProceduralEmail(
+              email.seed,
+              email.district,
+              index,
+              email.difficultyTierId
+            ),
+            read: Boolean(email.read),
+            completed: Boolean(email.completed),
+          }))
         : base.emails,
     purchasedIntel:
       safeRaw.purchasedIntel && typeof safeRaw.purchasedIntel === 'object'
@@ -167,7 +226,7 @@ function isValidStoredEmail(email) {
 
 function sanitizeLoadedSettings(raw) {
   const safeRaw = raw && typeof raw === 'object' ? raw : {};
-  return {
+  const settings = {
     ...DEFAULT_SETTINGS,
     ...safeRaw,
     keyBindings: {
@@ -189,6 +248,8 @@ function sanitizeLoadedSettings(raw) {
         : {}),
     },
   };
+  delete settings.interactionAssist;
+  return settings;
 }
 
 export function buildSaveFile(slotIndex, slotName, progression, settings) {
@@ -241,6 +302,40 @@ export function saveToSlot(slotIndex, slotName, progression, settings) {
   inMemorySlots[slotIndex] = file;
   persistSlots();
   return file;
+}
+
+export function loadStoredProgression() {
+  try {
+    const raw = readStorageItem(PROGRESSION_STORAGE_KEY);
+    return raw ? sanitizeLoadedProgression(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredProgression(progression) {
+  return writeStorageItem(
+    PROGRESSION_STORAGE_KEY,
+    JSON.stringify(progression),
+    'Career saved in the game save folder.'
+  );
+}
+
+export function loadStoredSettings() {
+  try {
+    const raw = readStorageItem(SETTINGS_STORAGE_KEY);
+    return raw ? sanitizeLoadedSettings(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredSettings(settings) {
+  return writeStorageItem(
+    SETTINGS_STORAGE_KEY,
+    JSON.stringify(settings),
+    'Settings saved in the game save folder.'
+  );
 }
 
 export function loadFromSlot(slotIndex) {
@@ -318,29 +413,15 @@ export function downloadSaveFile(file) {
 
 export function saveMissionCheckpoint(checkpoint) {
   const stored = JSON.parse(JSON.stringify(checkpoint));
-  const storage = browserStorage();
-  if (storage) {
-    try {
-      storage.setItem(MISSION_STORAGE_KEY, JSON.stringify(stored));
-      lastSaveStatus = { ok: true, persistent: true, message: 'Checkpoint saved.' };
-    } catch {
-      lastSaveStatus = {
-        ok: false,
-        persistent: false,
-        message: 'Checkpoint could not be written. Browser storage is full or unavailable.',
-      };
-    }
-  }
+  writeStorageItem(MISSION_STORAGE_KEY, JSON.stringify(stored), 'Checkpoint saved.');
   stored.persisted = lastSaveStatus.ok && lastSaveStatus.persistent;
   stored.persistenceMessage = lastSaveStatus.message;
   return stored;
 }
 
 export function loadMissionCheckpoint() {
-  const storage = browserStorage();
-  if (!storage) return null;
   try {
-    const checkpoint = JSON.parse(storage.getItem(MISSION_STORAGE_KEY) || 'null');
+    const checkpoint = JSON.parse(readStorageItem(MISSION_STORAGE_KEY) || 'null');
     if (
       !checkpoint ||
       checkpoint.format !== SAVE_FORMAT_VERSION ||
@@ -384,11 +465,5 @@ export function loadMissionCheckpoint() {
 }
 
 export function deleteMissionCheckpoint() {
-  const storage = browserStorage();
-  if (!storage) return;
-  try {
-    storage.removeItem(MISSION_STORAGE_KEY);
-  } catch {
-    // Nothing else to clear when storage is unavailable.
-  }
+  removeStorageItem(MISSION_STORAGE_KEY);
 }

@@ -50,12 +50,26 @@ export function populateFloorEntities({
   layout,
   email,
   tier,
+  missionProfile,
   isGround,
   rng,
   reserved,
 }) {
   const sec = tier ? tier.rank : email.securityLevel;
-  const floorPrefix = isGround ? 'f1' : 'f2';
+  const floorPrefix = `f${floor.index + 1}`;
+  const floorRole = floor.role || 'Operations Wing';
+  const roleHazardDelta =
+    floorRole === 'Restricted Archive'
+      ? 1
+      : floorRole === 'Vault Core'
+        ? 1
+        : floorRole === 'Service Level'
+          ? -1
+          : 0;
+  const roleEnemyDelta = floorRole === 'Vault Core' ? 1 : 0;
+  const roleHidingDelta = floorRole === 'Service Level' ? 2 : 0;
+  const roleCashMult =
+    floorRole === 'Operations Wing' ? 1.12 : floorRole === 'Vault Core' ? 1.08 : 1;
 
   // 1. Exterior Street Decor on 1F (non-blocking trees, streetlamps, and curbs)
   if (isGround) {
@@ -122,9 +136,11 @@ export function populateFloorEntities({
       if (!nearDoorOrStair) cornerSpots.push({ tx: x, ty: y });
     }
   }
-  const extraPropTarget = GAME_CONFIG.map.extraPropTarget;
+  const extraPropTarget =
+    GAME_CONFIG.map.extraPropTarget + (missionProfile?.extraProps || 0);
   const signatureKind =
-    venueKind === 'bank' || venueKind === 'citadel'
+    missionProfile?.focusAsset ||
+    (venueKind === 'bank' || venueKind === 'citadel'
       ? 'server_rack'
       : venueKind === 'storefront'
         ? 'bar_cart'
@@ -132,7 +148,7 @@ export function populateFloorEntities({
           ? 'reception_bench'
           : venueKind === 'docks'
             ? 'file_cart'
-            : 'reception_bench';
+            : 'reception_bench');
   for (let i = 0; i < extraPropTarget && cornerSpots.length > 0; i++) {
     const pickIdx = Math.floor(rng() * cornerSpots.length);
     const spot = cornerSpots.splice(pickIdx, 1)[0];
@@ -174,9 +190,13 @@ export function populateFloorEntities({
     placedHiding++;
   }
 
-  if (placedHiding < GAME_CONFIG.map.minHidingSpotsPerFloor) {
-    for (let y = 4; y <= 15 && placedHiding < GAME_CONFIG.map.minHidingSpotsPerFloor; y += 2) {
-      for (let x = 4; x <= 25 && placedHiding < GAME_CONFIG.map.minHidingSpotsPerFloor; x += 3) {
+  const hidingTarget =
+    GAME_CONFIG.map.minHidingSpotsPerFloor +
+    (missionProfile?.extraHiding || 0) +
+    roleHidingDelta;
+  if (placedHiding < hidingTarget) {
+    for (let y = 4; y <= floor.height - 5 && placedHiding < hidingTarget; y += 2) {
+      for (let x = 4; x <= floor.width - 5 && placedHiding < hidingTarget; x += 3) {
         if (canPlaceInterior(floor, x, y, reserved)) {
           reserved.add(coordKey(x, y));
           floor.interactables.push({
@@ -353,14 +373,39 @@ export function populateFloorEntities({
     }
   }
 
-  // 5. Loose Cash Pickups (unrevealed value until manual [E] pickup)
+  // 5. Loose cash is placed on reachable interior tiles and collected on contact.
   const cashKinds = ['bill_stack', 'coin_jar', 'gold_bar'];
-  for (let i = 0; i < layout.cashSpots.length; i++) {
-    const cs = layout.cashSpots[i];
+  const cashSpots = [...layout.cashSpots];
+  for (let i = 0; i < (missionProfile?.extraCash || 0); i++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const spot = findNearbyInterior(
+        floor,
+        4 + Math.floor(rng() * (floor.width - 8)),
+        4 + Math.floor(rng() * (floor.height - 8)),
+        reserved,
+        5
+      );
+      if (spot) {
+        cashSpots.push(spot);
+        reserved.add(coordKey(spot.tx, spot.ty));
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < cashSpots.length; i++) {
+    const cs = cashSpots[i];
+    const isExtraSpot = i >= layout.cashSpots.length;
     const cashKey = coordKey(cs.tx, cs.ty);
-    if (!isInteriorFloorTile(floor.tiles[cs.ty]?.[cs.tx]) || reserved.has(cashKey)) continue;
+    if (
+      !isInteriorFloorTile(floor.tiles[cs.ty]?.[cs.tx]) ||
+      (reserved.has(cashKey) && !isExtraSpot)
+    ) continue;
     reserved.add(cashKey);
-    const baseVal = 65 + sec * 45 + Math.floor(rng() * 90);
+    const baseVal = Math.round(
+      (65 + sec * 45 + Math.floor(rng() * 90)) *
+      (missionProfile?.cashMult || 1) *
+      roleCashMult
+    );
     const kind = sec >= 3 && i === 0 ? 'gold_bar' : cashKinds[i % 2];
     floor.cashPickups.push(buildCashPickup(`${floorPrefix}_cash_${i}`, cs.tx, cs.ty, baseVal, kind));
   }
@@ -384,17 +429,31 @@ export function populateFloorEntities({
   }
 
   // 7. Wall-Mounted Cameras & Non-Blocking Interior Hazards
-  placeFloorHazards({ floor, layout, sec, tier, isGround, rng, reserved });
+  placeFloorHazards({
+  floor,
+  layout,
+  sec,
+  tier,
+  isGround,
+  rng,
+  reserved,
+  hazardDelta: (missionProfile?.hazardDelta || 0) + roleHazardDelta,
+  });
 
   // 8. Balanced Robintown Patrol Units (scaled cleanly across Difficulty Tiers 1-4)
-  const enemyCount = tier
+  const baseEnemyCount = tier
     ? isGround
       ? tier.enemyCountGround
       : tier.enemyCountUpper
     : Math.min(3, 1 + sec);
+  const enemyCount = Math.max(
+    1,
+    baseEnemyCount + (missionProfile?.enemyDelta || 0) + roleEnemyDelta
+  );
   const loopPool = [...layout.patrolLoops];
-  if (loopPool.length < enemyCount && layout.patrolLoops.length > 0) {
-    loopPool.push([...layout.patrolLoops[0]].reverse());
+  while (loopPool.length < enemyCount && layout.patrolLoops.length > 0) {
+    const baseLoop = layout.patrolLoops[loopPool.length % layout.patrolLoops.length];
+    loopPool.push([...baseLoop].reverse());
   }
   const speedMult = tier ? tier.enemySpeedMult : 1.0;
   const visionMult = tier ? tier.enemyVisionMult : 1.0;

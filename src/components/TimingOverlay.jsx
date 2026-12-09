@@ -24,7 +24,7 @@ export function TimingOverlay({ challenge, onHit, onCancel, interactKey }) {
                 {challenge.title}
               </h3>
               <p className="text-[11px] text-[#CBD5E1]">
-                One timing stop. Misses are safe to retry.
+                Pin {challenge.currentPin}/{challenge.totalPins}. Misses are safe to retry.
               </p>
             </div>
           </div>
@@ -72,7 +72,7 @@ export function TimingOverlay({ challenge, onHit, onCancel, interactKey }) {
             onClick={onHit}
             className="pixel-btn-gold px-5 py-2 font-[var(--font-display)] text-xs uppercase cursor-pointer"
           >
-            Open
+            {challenge.currentPin < challenge.totalPins ? 'Set Pin' : 'Open'}
           </button>
         </div>
       </div>

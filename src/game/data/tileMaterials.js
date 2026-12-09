@@ -21,7 +21,3 @@ export function isInteriorFloorTile(tile) {
 export function isWallTile(tile) {
   return WALL_MATERIALS.has(tile);
 }
-
-export function isWalkableInteriorTile(tile) {
-  return FLOOR_MATERIALS.has(tile);
-}

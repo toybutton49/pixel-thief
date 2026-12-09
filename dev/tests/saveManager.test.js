@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
   DEFAULT_SETTINGS,
   createInitialProgression,
 } from '../../src/game/data/gameData.js';
+
+const require = createRequire(import.meta.url);
+const { resolveSaveDirectory } = require('../../electron/savePaths.cjs');
 
 class MemoryStorage {
   constructor() {
@@ -95,13 +99,16 @@ test('Mission checkpoints round-trip and discard malformed storage', async () =>
     settings: {
       ...DEFAULT_SETTINGS,
       controlPrompts: 'gamepad',
-      interactionAssist: false,
     },
   };
 
   saves.saveMissionCheckpoint(checkpoint);
   assert.equal(saves.loadMissionCheckpoint().saveKind, 'manual');
   assert.equal(saves.loadMissionCheckpoint().settings.controlPrompts, 'gamepad');
+  assert.equal(
+    Object.hasOwn(saves.loadMissionCheckpoint().settings, 'interactionAssist'),
+    false
+  );
   storage.values.set('pixel_thief_robintown_checkpoint_v1', '{bad');
   assert.equal(saves.loadMissionCheckpoint(), null);
   delete globalThis.window;
@@ -170,4 +177,52 @@ test('Desktop save bridge is preferred over browser storage', async () => {
   assert.equal(browser.getItem('pixel_thief_robintown_save_slots_v1'), null);
   assert.equal(saves.getLastSaveStatus().persistent, true);
   delete globalThis.window;
+});
+
+test('Desktop storage receives career and settings migrations', async () => {
+  const desktop = new MemoryStorage();
+  const browser = new MemoryStorage();
+  const progression = { ...createInitialProgression(), cash: 777 };
+  browser.setItem(
+    'pixel_thief_robintown_progression_v5',
+    JSON.stringify(progression)
+  );
+  browser.setItem(
+    'pixel_thief_robintown_settings_v5',
+    JSON.stringify({ ...DEFAULT_SETTINGS, musicVolume: 17 })
+  );
+  globalThis.window = {
+    pixelThiefDesktopStorage: desktop,
+    localStorage: browser,
+  };
+  const saves = await import('../../src/game/data/saveManager.js?desktop-state-test=1');
+
+  assert.equal(saves.loadStoredProgression().cash, 777);
+  assert.equal(saves.loadStoredSettings().musicVolume, 17);
+  assert.ok(desktop.getItem('pixel_thief_robintown_progression_v5'));
+  assert.ok(desktop.getItem('pixel_thief_robintown_settings_v5'));
+
+  assert.equal(saves.saveStoredProgression({ ...progression, cash: 888 }), true);
+  assert.equal(saves.saveStoredSettings({ ...DEFAULT_SETTINGS, musicVolume: 23 }), true);
+  assert.equal(JSON.parse(desktop.getItem('pixel_thief_robintown_progression_v5')).cash, 888);
+  assert.equal(JSON.parse(desktop.getItem('pixel_thief_robintown_settings_v5')).musicVolume, 23);
+  delete globalThis.window;
+});
+
+test('Packaged saves resolve to a dedicated folder in the game root', () => {
+  const directory = resolveSaveDirectory({
+    isPackaged: true,
+    devRoot: 'E:\\unused-dev-root',
+    execPath: 'C:\\Games\\PixelThief\\Pixel Thief.exe',
+    portableExecutableDir: 'D:\\PixelThief',
+  });
+  assert.equal(directory, 'D:\\PixelThief\\saves');
+  assert.equal(
+    resolveSaveDirectory({
+      isPackaged: true,
+      devRoot: 'E:\\unused-dev-root',
+      execPath: 'C:\\Games\\PixelThief\\Pixel Thief.exe',
+    }),
+    'C:\\Games\\PixelThief\\saves'
+  );
 });

@@ -244,8 +244,10 @@ export function createInputController(engine) {
     if (justPressed(button('interact', 0))) controls[activeIndex].click();
     if (justPressed(button('crouch', 1))) {
       const cancel = controls.find((element) =>
-        /close|cancel|keep|back/i.test(
+        ['close', 'cancel', 'keep', 'back'].some((word) =>
           `${element.getAttribute('aria-label') || ''} ${element.textContent || ''}`
+            .toLowerCase()
+            .includes(word)
         )
       );
       cancel?.click();

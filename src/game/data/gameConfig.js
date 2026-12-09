@@ -21,10 +21,8 @@ export const GAME_CONFIG = {
     pickupScale: 0.62,
     actorScale: 0.88,
     fogRevealRadiusTiles: 5.5,
-    fogFadeRadiusTiles: 3.5,
     fogUpdateIntervalSec: 0.1,
-    fogExploredAlpha: 0.42,
-    fogUnexploredAlpha: 0.92,
+    fogUnexploredAlpha: 1,
   },
 
   overlays: {
@@ -41,6 +39,7 @@ export const GAME_CONFIG = {
     roomTargetMin: 7,
     roomTargetMax: 11,
     minVentPairsPerFloor: 1,
+    contractRefreshCount: 3,
     maxGenerationAttempts: 16,
   },
 
@@ -174,6 +173,8 @@ export const GAME_CONFIG = {
     knifeBackstabBonus: 42,
     knifeDamageAlerted: 36,
     knifeRangePx: 44,
+    meleeArcRad: 1.05,
+    backstabFacingDot: 0.35,
     knifeCooldownSec: 0.42,
     unarmedShoveDamage: 12,
     unarmedStunSec: 1.4,
@@ -272,6 +273,7 @@ export const GAME_CONFIG = {
   },
 
   navigation: {
+    interactionRadiusPx: 46,
     automaticPickupRadiusPx: 22,
     automaticStairRadiusPx: 18,
     npcFacingTurnRate: 2.4,

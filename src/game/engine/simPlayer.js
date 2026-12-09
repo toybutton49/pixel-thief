@@ -240,8 +240,8 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
   // Extraction is triggered deliberately by pressing [E] at the Getaway Van
 }
 
-export function getInteractionRadius(engine) {
-  return engine.settings?.interactionAssist === false ? 42 : 54;
+export function getInteractionRadius() {
+  return GAME_CONFIG.navigation.interactionRadiusPx;
 }
 
 function hasClearApproach(tiles, from, target) {
@@ -317,29 +317,6 @@ export function findNearbyStair(floor, player, maxDistance = 42) {
     if (distance < bestDistance) {
       best = stair;
       bestDistance = distance;
-    }
-  }
-  return best;
-}
-
-export function findNearbyDoor(floor, player, maxDistance = 42) {
-  const ptx = Math.floor(player.x / TILE_SIZE);
-  const pty = Math.floor(player.y / TILE_SIZE);
-  let best = null;
-  let bestDist = maxDistance;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const tx = ptx + dx;
-      const ty = pty + dy;
-      const tile = floor.tiles[ty]?.[tx];
-      if (tile !== 'door_open' && tile !== 'door_closed') continue;
-      const target = { x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 16 };
-      if (!hasClearApproach(floor.tiles, player, target)) continue;
-      const distance = Math.hypot(target.x - player.x, target.y - player.y);
-      if (distance < bestDist) {
-        bestDist = distance;
-        best = { tx, ty, tile };
-      }
     }
   }
   return best;

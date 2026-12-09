@@ -1,6 +1,6 @@
 import { TILE_SIZE } from '../data/gameData.js';
 import { soundEngine } from './audio.js';
-import { clampCameraToMap, updateVfxLists } from './simHelpers.js';
+import { clampCameraToMap, updateVfxLists } from './cameraVfx.js';
 
 /**
  * Pure & engine-bridged mission Intro (van arrival) and Outro (van getaway) cinematics,

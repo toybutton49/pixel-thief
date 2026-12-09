@@ -7,7 +7,10 @@ import {
   generateProceduralEmail,
 } from '../../src/game/data/gameData.js';
 import { updateAutomaticInteractions } from '../../src/game/engine/automaticInteractions.js';
-import { updateFogOfWar } from '../../src/game/engine/fogOfWar.js';
+import {
+  resetMissionFog,
+  updateFogOfWar,
+} from '../../src/game/engine/fogOfWar.js';
 import { resolvePrimaryInteraction } from '../../src/game/engine/interactionResolver.js';
 import { stepEnemyMovement } from '../../src/game/engine/npcMovement.js';
 import {
@@ -430,7 +433,6 @@ test('Exploration fog reveals nearby tiles and remembers previously explored are
     height: 10,
     tiles: Array.from({ length: 10 }, () => Array(14).fill('floor_tile')),
     exploredTiles: {},
-    visibleTiles: {},
   };
   const engine = {
     player: { x: 48, y: 48 },
@@ -439,15 +441,17 @@ test('Exploration fog reveals nearby tiles and remembers previously explored are
   };
 
   updateFogOfWar(engine, true);
-  assert.equal(Boolean(floor.visibleTiles['1,1']), true);
-  assert.equal(Boolean(floor.visibleTiles['12,8']), false);
+  assert.equal(Boolean(floor.exploredTiles['1,1']), true);
+  assert.equal(Boolean(floor.exploredTiles['12,8']), false);
   const exploredBeforeMove = { ...floor.exploredTiles };
   engine.player.x = 12 * 32 + 16;
   engine.player.y = 8 * 32 + 16;
   updateFogOfWar(engine, true);
-  assert.equal(Boolean(floor.visibleTiles['12,8']), true);
+  assert.equal(Boolean(floor.exploredTiles['12,8']), true);
   assert.equal(Boolean(floor.exploredTiles['1,1']), true);
   assert.ok(Object.keys(exploredBeforeMove).length > 0);
+  resetMissionFog({ floors: [floor] });
+  assert.deepEqual(floor.exploredTiles, {});
 });
 
 test('Generated maps use brick, smooth walls, and multiple floor materials', () => {

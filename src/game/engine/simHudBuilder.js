@@ -21,7 +21,9 @@ import { evaluateMissionObjectives } from './missionObjectives.js';
 function displayKey(code, fallback) {
   const value = code || fallback;
   if (value === 'Space') return 'SPACE';
-  return value.replace(/^Key/, '').replace(/^Digit/, '');
+  if (value.startsWith('Key')) return value.slice(3);
+  if (value.startsWith('Digit')) return value.slice(5);
+  return value;
 }
 
 function displayControl(engine, action, keyboardFallback) {
@@ -146,6 +148,8 @@ export function buildHudSnapshot(engine) {
     atmosphereLabel: map ? map.atmosphereLabel || '' : '',
     twistLabel: map ? map.twistLabel || '' : '',
     objectiveModeLabel: map ? map.objectiveModeLabel : '',
+    operationProfileLabel: map?.operationProfileLabel || '',
+    operationProfileSummary: map?.operationProfileSummary || '',
     districtName: map ? DISTRICT_METADATA[map.district].name : '',
     bannerText: engine.bannerTimer > 0 ? engine.bannerText : null,
     contextPrompt: engine.mode === 'playing' && !engine.activeTiming ? buildContextPrompt(engine) : null,

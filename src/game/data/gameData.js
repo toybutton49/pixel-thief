@@ -6,6 +6,7 @@ import {
   defaultTierForDistrict,
   resolveDifficultyTier,
 } from './missionTiers.js';
+import { resolveMissionProfile } from './missionProfiles.js';
 
 export {
   BUILDING_ARCHETYPES,
@@ -372,6 +373,7 @@ export function generateProceduralEmail(seed, district, index, difficultyTierId 
   const basePrimary = meta.basePayout + (Math.abs(seed) % 5) * 110;
   const primaryPayout = Math.round(basePrimary * tier.payoutMult);
   const sideBonusPayout = Math.round(primaryPayout * 0.34);
+  const missionProfile = resolveMissionProfile(null, seed + 19);
 
   return {
     id: `email_robintown_${district}_${tier.id}_${seed}_${index}`,
@@ -379,8 +381,8 @@ export function generateProceduralEmail(seed, district, index, difficultyTierId 
     senderHandle: 'vesper@robintown-drop.net',
     subject: `${meta.name}: ${targetName}`,
     timestamp: `${String((8 + index * 2) % 24).padStart(2, '0')}:${String((seed % 45) + 10).padStart(2, '0')}`,
-    body: `Route: enter the ${archetype.label} in ${meta.name}, search the ${meta.floorLayoutLabel} for four scattered Vault Keys, ${objectiveMode.verb.toLowerCase()} the ${targetName}, then return to the 1F getaway van. Risk: ${twist.summary} ${securityLevel === 1 ? 'Expect a light but alert patrol.' : `Expect tier ${securityLevel} patrol coverage and layered sensors.`}`,
-    rumor: `Optional: secure the ${sideObjectiveName} for +$${sideBonusPayout}; the location also holds auxiliary valuables, CCTV consoles, and alarm junctions. ${atmosphere.label} conditions are expected.`,
+    body: `Route: ${archetype.label}. Recover 4 Vault Keys, ${objectiveMode.verb.toLowerCase()} ${targetName}, then exit via the street-level getaway van.`,
+    rumor: `${missionProfile.summary} Optional: ${sideObjectiveName} (+$${sideBonusPayout}).`,
     missionId: `robintown_${district}_${tier.id}_${seed}`,
     source: 'procedural',
     district,
@@ -398,6 +400,9 @@ export function generateProceduralEmail(seed, district, index, difficultyTierId 
     objectiveModeId: objectiveMode.id,
     objectiveModeLabel: objectiveMode.label,
     primaryKind: objectiveMode.primaryKind,
+    operationProfileId: missionProfile.id,
+    operationProfileLabel: missionProfile.label,
+    operationProfileSummary: missionProfile.summary,
     securityLevel,
     seed,
     primaryPayout,
@@ -416,6 +421,13 @@ export function generateRandomProceduralEmail(index = 0, seedOverride = null) {
   const district = RANDOM_DISTRICTS[Math.floor(Math.random() * RANDOM_DISTRICTS.length)];
   const tierId = DIFFICULTY_TIER_ORDER[Math.floor(Math.random() * DIFFICULTY_TIER_ORDER.length)];
   return generateProceduralEmail(seed, district, index, tierId);
+}
+
+export function createFreshContractBatch(count = GAME_CONFIG.map.contractRefreshCount) {
+  const baseSeed = Date.now() + Math.floor(Math.random() * 9973);
+  return Array.from({ length: count }, (_, index) =>
+    generateRandomProceduralEmail(index, baseSeed + index * 7919)
+  );
 }
 
 export function createInitialEmails(baseSeed = null) {

@@ -134,7 +134,7 @@ export function SaveSlotsTab({
           </h3>
           <p className="text-[11px] text-teal-400">
             {localSaveDirectory
-              ? 'Saves are written to a local folder on this PC. Export JSON to make portable backups.'
+              ? 'Career, settings, and checkpoints are stored in the game-root save folder.'
               : 'Saves stay in this browser. Export a JSON copy to back up or move a career.'}
           </p>
           {localSaveDirectory && (
@@ -152,7 +152,7 @@ export function SaveSlotsTab({
               className="pixel-btn-wood px-3 py-1.5 text-[10px] font-bold uppercase cursor-pointer"
               title={localSaveDirectory}
             >
-              Open Local Save Folder
+              Open Game Save Folder
             </button>
           )}
           <button

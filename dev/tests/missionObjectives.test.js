@@ -40,7 +40,10 @@ test('Generated maps attach coherent primary and supported optional objectives f
     );
     assert.equal(plan.filter((objective) => objective.group === 'optional_security').length, 3);
     assert.equal(plan.find((objective) => objective.id === 'optional_target').targetCount, 1);
-    assert.equal(plan.find((objective) => objective.id === 'optional_valuables').targetCount, 2);
+    assert.equal(
+      plan.find((objective) => objective.id === 'optional_valuables').targetCount,
+      map.floors.length
+    );
 
     const generatedIds = new Set(
       map.floors.flatMap((floor) => floor.interactables.map((item) => item.id))
@@ -105,10 +108,12 @@ test('Objective evaluation regenerates a compatible plan for older saved maps', 
 
 test('Procedural contract copy describes the route without repeating objective labels', () => {
   const email = generateProceduralEmail(91204, 'citadel', 2, 'tier_3');
-  assert.match(email.body, /Route:/);
-  assert.match(email.body, /Vault Keys/);
-  assert.match(email.body, /getaway van/);
-  assert.match(email.rumor, /Optional:/);
-  assert.doesNotMatch(email.body, /Primary objective:/);
+  assert.ok(email.body.includes('Route:'));
+  assert.ok(email.body.includes('Vault Keys'));
+  assert.ok(email.body.includes('getaway van'));
+  assert.ok(email.rumor.includes('Optional:'));
+  assert.equal(email.body.includes('1F Civic'), false);
+  assert.equal(email.body.includes('B1'), false);
+  assert.equal(email.body.includes('Primary objective:'), false);
   assert.equal(email.body.includes(email.rumor), false);
 });

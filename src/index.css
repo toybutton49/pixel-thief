@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./landing.css";
 
 @theme {
   --font-display: "Lucida Console", "Courier New", monospace;
@@ -895,4 +896,478 @@ input {
     transition: none;
     transform: none;
   }
+}
+
+/* Unified Pixel Thief UI system */
+:root {
+  --ui-bg-deep: #070d18;
+  --ui-bg: #0b1424;
+  --ui-panel: #101b2d;
+  --ui-panel-raised: #152238;
+  --ui-panel-soft: #1b293c;
+  --ui-border: #334155;
+  --ui-border-bright: #64748b;
+  --ui-text: #f1f5f9;
+  --ui-text-muted: #b8c4d3;
+  --ui-text-dim: #8494a8;
+  --ui-teal: #2dd4bf;
+  --ui-teal-soft: #99f6e4;
+  --ui-violet: #a78bfa;
+  --ui-violet-strong: #7c3aed;
+  --ui-amber: #fbbf24;
+  --ui-danger: #ef4444;
+  --ui-shadow: 4px 4px 0 rgba(1, 5, 13, 0.9);
+}
+
+body {
+  background-color: var(--ui-bg-deep);
+  color: var(--ui-text);
+  text-rendering: optimizeLegibility;
+}
+
+button,
+select,
+input {
+  font-family: var(--font-sans);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--ui-teal);
+  outline-offset: 2px;
+}
+
+.wood-desk-bg,
+.safehouse-casefile,
+.title-landing {
+  background-color: var(--ui-bg-deep);
+  background-image:
+    linear-gradient(rgba(7, 13, 24, 0.94), rgba(7, 13, 24, 0.9)),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(167, 139, 250, 0.04) 1px, transparent 1px);
+  background-size: auto, 48px 48px, 48px 48px;
+}
+
+.parchment-panel,
+.parchment-inset,
+.brass-frame,
+.hud-plaque,
+.crt-bezel,
+.case-file-header,
+.dossier-sheet,
+.stock-sheet,
+.intel-sheet,
+.broker-header {
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+  border-style: solid;
+  box-shadow:
+    inset 0 0 0 1px rgba(148, 163, 184, 0.14),
+    var(--ui-shadow);
+}
+
+.parchment-panel,
+.brass-frame,
+.hud-plaque,
+.crt-bezel,
+.case-file-header,
+.dossier-sheet,
+.stock-sheet,
+.intel-sheet,
+.broker-header {
+  background: linear-gradient(180deg, var(--ui-panel-raised), var(--ui-panel));
+}
+
+.parchment-inset,
+.crt-screen {
+  background:
+    linear-gradient(rgba(45, 212, 191, 0.025), rgba(45, 212, 191, 0.012)),
+    var(--ui-bg);
+  border-color: #26364c;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.1);
+}
+
+.parchment-panel [class*="text-[#172033]"],
+.parchment-inset [class*="text-[#172033]"],
+.parchment-panel [class*="text-[#334155]"],
+.parchment-inset [class*="text-[#334155]"],
+.parchment-panel [class*="text-[#475569]"],
+.parchment-inset [class*="text-[#475569]"],
+.parchment-panel [class*="text-[#64748B]"],
+.parchment-inset [class*="text-[#64748B]"],
+.case-file-header [class*="text-[#172033]"],
+.case-file-header [class*="text-[#334155]"],
+.dossier-sheet [class*="text-[#172033]"],
+.dossier-sheet [class*="text-[#334155]"],
+.dossier-sheet [class*="text-[#475569]"],
+.dossier-sheet [class*="text-[#64748B]"],
+.stock-sheet [class*="text-[#172033]"],
+.stock-sheet [class*="text-[#334155]"],
+.stock-sheet [class*="text-[#475569]"],
+.intel-sheet [class*="text-[#172033]"],
+.intel-sheet [class*="text-[#334155]"],
+.intel-sheet [class*="text-[#475569]"] {
+  color: var(--ui-text) !important;
+}
+
+.parchment-panel [class*="text-[#0F766E]"],
+.parchment-inset [class*="text-[#0F766E]"] {
+  color: var(--ui-teal-soft) !important;
+}
+
+.parchment-panel [class*="text-[#7C3AED]"],
+.parchment-inset [class*="text-[#7C3AED]"] {
+  color: #c4b5fd !important;
+}
+
+.parchment-panel [class*="text-[#991B1B]"],
+.parchment-inset [class*="text-[#991B1B]"] {
+  color: #fca5a5 !important;
+}
+
+.parchment-panel h1,
+.parchment-panel h2,
+.parchment-panel h3,
+.parchment-panel h4,
+.brass-frame h2,
+.brass-frame h3,
+.brass-frame h4 {
+  color: var(--ui-text);
+}
+
+.parchment-panel p,
+.parchment-inset p,
+.dossier-sheet p {
+  line-height: 1.45;
+}
+
+.pixel-btn-gold,
+.pixel-btn-emerald,
+.pixel-btn-wood,
+.pixel-btn-crimson,
+.pixel-btn-disabled {
+  min-height: 40px;
+  border-width: 2px;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 0 rgba(2, 6, 23, 0.28),
+    3px 3px 0 rgba(1, 5, 13, 0.86);
+}
+
+.pixel-btn-gold {
+  background-color: var(--ui-violet);
+  border-color: #5b21b6;
+  color: #120b25;
+}
+
+.pixel-btn-gold:hover:not(:disabled) {
+  background-color: #c4b5fd;
+}
+
+.pixel-btn-emerald {
+  background-color: #14b8a6;
+  border-color: #0f766e;
+}
+
+.pixel-btn-wood {
+  background-color: #26364c;
+  border-color: #475569;
+}
+
+.pixel-btn-crimson {
+  background-color: #c73636;
+  border-color: #7f1d1d;
+}
+
+.pixel-btn-disabled {
+  background-color: #172235;
+  border-color: #334155;
+  color: #718096;
+}
+
+.safehouse-casefile {
+  --case-ink: var(--ui-text);
+  --case-paper: var(--ui-panel);
+  --case-paper-dark: var(--ui-bg);
+  --case-violet: var(--ui-violet-strong);
+  --case-teal: var(--ui-teal);
+  color: var(--ui-text);
+}
+
+.case-file-header,
+.case-file-header::after,
+.dossier-sheet,
+.intel-sheet {
+  transform: none;
+}
+
+.case-file-header::after,
+.casefile-stamp,
+.dossier-pin,
+.stock-sheet::before,
+.intel-sheet::before,
+.dossier-sheet::after,
+.case-workspace::before {
+  display: none;
+}
+
+.case-file-header {
+  background: linear-gradient(180deg, #17243a, #101a2b);
+}
+
+.casefile-kicker,
+.dossier-label {
+  color: var(--ui-teal-soft);
+  font: 700 0.75rem/1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.casefile-ledger {
+  color: var(--ui-text-muted);
+}
+
+.casefile-ledger span:first-child {
+  color: var(--ui-teal-soft);
+}
+
+.prep-tab {
+  min-height: 50px;
+  clip-path: none;
+  box-shadow: var(--ui-shadow);
+  text-transform: uppercase;
+}
+
+.prep-tab.is-idle {
+  color: var(--ui-text-muted);
+  background: var(--ui-panel);
+  border-color: var(--ui-border);
+}
+
+.prep-tab.is-active {
+  color: #f5f3ff;
+  background: linear-gradient(180deg, #312e81, #211c58);
+  border-color: var(--ui-violet);
+}
+
+.prep-tab-number {
+  color: #ddd6fe;
+  background: #2e1065;
+}
+
+.prep-tab.is-active .prep-tab-number {
+  color: #140b24;
+  background: var(--ui-violet);
+}
+
+.case-workspace {
+  background:
+    linear-gradient(90deg, rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    linear-gradient(rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    #0d1726;
+  background-size: 28px 28px;
+  border-color: #26364c;
+}
+
+.case-workspace > .crt-screen,
+.case-utility > .crt-screen {
+  background: rgba(7, 15, 27, 0.96);
+  border-color: #030812;
+}
+
+.contract-index {
+  border-right-color: #334155;
+}
+
+.dossier-sheet {
+  min-height: 0;
+  background:
+    linear-gradient(90deg, rgba(45, 212, 191, 0.025) 1px, transparent 1px),
+    #101b2d;
+  background-size: 24px 24px;
+  color: var(--ui-text);
+  border-color: #334155;
+}
+
+.dossier-sheet > div:first-of-type,
+.handler-brief,
+.dossier-route {
+  color: var(--ui-text);
+  border-color: #334155;
+}
+
+.mission-callout,
+.mission-callout.mission-risk,
+.mission-score {
+  color: var(--ui-text);
+  background: #152238;
+  border-color: #334155;
+  border-bottom-width: 2px;
+}
+
+.mission-callout p,
+.mission-score small {
+  color: var(--ui-text-dim);
+  font-size: 0.75rem;
+}
+
+.mission-callout strong,
+.mission-score strong {
+  color: var(--ui-text);
+}
+
+.mission-callout.mission-risk strong {
+  color: #fdba74;
+}
+
+.mission-score strong {
+  color: #c4b5fd;
+}
+
+.brief-copy {
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+  font-family: var(--font-sans);
+}
+
+.side-intel {
+  color: var(--ui-teal-soft);
+}
+
+.dossier-route {
+  color: var(--ui-text-muted);
+}
+
+.broker-header,
+.stock-sheet,
+.intel-sheet,
+.inventory-strip {
+  clip-path: none;
+  transform: none;
+  background: linear-gradient(180deg, var(--ui-panel-raised), var(--ui-panel));
+  color: var(--ui-text);
+}
+
+.broker-header svg {
+  box-shadow: none;
+}
+
+.loadout-blueprint {
+  background:
+    linear-gradient(90deg, rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    linear-gradient(rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    var(--ui-bg);
+  background-size: 20px 20px;
+}
+
+[role="dialog"] {
+  background-color: rgba(2, 6, 14, 0.82);
+  backdrop-filter: blur(3px);
+}
+
+[role="dialog"] .parchment-panel,
+[role="dialog"] .brass-frame {
+  border-width: 2px;
+}
+
+@media (max-width: 900px) {
+  .case-file-header {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .pixel-btn-gold,
+  .pixel-btn-emerald,
+  .pixel-btn-wood,
+  .pixel-btn-crimson {
+    min-height: 42px;
+  }
+
+  .prep-tab {
+    min-height: 46px;
+    font-size: 0.6875rem;
+  }
+}
+
+select,
+select option,
+input:not([type="range"]) {
+  color: var(--ui-text);
+  background-color: #111c2e;
+  border-color: #475569;
+}
+
+.parchment-panel [class*="text-slate-500"],
+.parchment-panel [class*="text-slate-600"],
+.parchment-inset [class*="text-slate-500"],
+.parchment-inset [class*="text-slate-600"] {
+  color: var(--ui-text-muted) !important;
+}
+
+select {
+  min-height: 38px;
+}
+
+select option {
+  padding: 8px;
+}
+
+.broker-header h3,
+.broker-header p,
+.broker-header small {
+  color: var(--ui-text) !important;
+}
+
+.broker-header p:last-child,
+.stock-sheet .parchment-inset p:last-child,
+.intel-sheet .parchment-inset p:last-child {
+  color: var(--ui-text-muted) !important;
+}
+
+.stock-sheet [class*="bg-[#EDE9FE]"],
+.stock-sheet [class*="bg-[#CCFBF1]"],
+.stock-sheet [class*="bg-[#CBD5E1]"],
+.stock-sheet [class*="bg-[#B6C2D2]"],
+.intel-sheet [class*="bg-[#EDE9FE]"],
+.intel-sheet [class*="bg-[#CCFBF1]"],
+.intel-sheet [class*="bg-[#CBD5E1]"] {
+  color: #dbeafe !important;
+  background: #111c2e !important;
+  border-color: #475569 !important;
+}
+
+.stock-sheet [class*="text-[#0F766E]"],
+.intel-sheet [class*="text-[#0F766E]"] {
+  color: var(--ui-teal-soft) !important;
+}
+
+.parchment-panel [class*="text-[#6D28D9]"],
+.parchment-inset [class*="text-[#6D28D9]"] {
+  color: #c4b5fd !important;
+}
+
+.parchment-panel [class*="text-[#1D4ED8]"],
+.parchment-inset [class*="text-[#1D4ED8]"] {
+  color: #93c5fd !important;
+}
+
+.dossier-route > span,
+.dossier-route span {
+  color: var(--ui-text-muted);
+  background: #172338;
+  border-color: #334155;
+}
+
+details > summary {
+  color: var(--ui-text);
+}
+
+details[open] > summary {
+  padding-bottom: 8px;
+  border-bottom: 1px solid #334155;
 }

@@ -1,17 +1,39 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolveSaveDirectory } = require('./savePaths.cjs');
 
 const STORAGE_CHANNEL = 'pixel-thief:save-storage';
 const SAVE_DIRECTORY_CHANNEL = 'pixel-thief:save-directory';
 const SAVE_FILES = new Map([
   ['pixel_thief_robintown_save_slots_v1', 'save-slots-v1.json'],
   ['pixel_thief_robintown_checkpoint_v1', 'checkpoint-v1.json'],
+  ['pixel_thief_robintown_progression_v5', 'progression-v5.json'],
+  ['pixel_thief_robintown_settings_v5', 'settings-v5.json'],
 ]);
 const MAX_SAVE_BYTES = 8 * 1024 * 1024;
 
 function saveDirectory() {
-  return path.join(app.getPath('userData'), 'saves');
+  return resolveSaveDirectory({
+    isPackaged: app.isPackaged,
+    devRoot: path.resolve(__dirname, '..'),
+    execPath: process.execPath,
+    portableExecutableDir: process.env.PORTABLE_EXECUTABLE_DIR,
+  });
+}
+
+function prepareSaveDirectory() {
+  const target = saveDirectory();
+  fs.mkdirSync(target, { recursive: true });
+
+  const legacyDirectory = path.join(app.getPath('userData'), 'saves');
+  if (path.resolve(legacyDirectory) === path.resolve(target)) return;
+  for (const filename of SAVE_FILES.values()) {
+    const legacyFile = path.join(legacyDirectory, filename);
+    const targetFile = path.join(target, filename);
+    if (!fs.existsSync(legacyFile) || fs.existsSync(targetFile)) continue;
+    fs.copyFileSync(legacyFile, targetFile);
+  }
 }
 
 function resolveSavePath(key) {
@@ -79,11 +101,16 @@ function registerStorageBridge() {
   });
 }
 
-function optionalWindowIcon() {
-  const iconPath = path.join(app.getAppPath(), 'public', 'pixel-thief-logo.png');
-  if (!fs.existsSync(iconPath)) return undefined;
+function windowIcon() {
+  const iconPath = path.join(app.getAppPath(), 'public', 'pixel-thief-logo.jpg');
+  if (!fs.existsSync(iconPath)) {
+    throw new Error('The canonical Pixel Thief logo is missing from the packaged app.');
+  }
   const image = nativeImage.createFromPath(iconPath);
-  return image.isEmpty() ? undefined : image;
+  if (image.isEmpty()) {
+    throw new Error('The canonical Pixel Thief logo could not be loaded.');
+  }
+  return image;
 }
 
 function createWindow() {
@@ -104,8 +131,7 @@ function createWindow() {
       sandbox: true,
     },
   };
-  const icon = optionalWindowIcon();
-  if (icon) windowOptions.icon = icon;
+  windowOptions.icon = windowIcon();
 
   const window = new BrowserWindow(windowOptions);
   window.removeMenu();
@@ -126,6 +152,14 @@ function createWindow() {
 app.disableHardwareAcceleration();
 
 app.whenReady().then(() => {
+  try {
+    prepareSaveDirectory();
+  } catch {
+    dialog.showErrorBox(
+      'Pixel Thief save folder unavailable',
+      `The game could not create or update its save folder:\n${saveDirectory()}`
+    );
+  }
   registerStorageBridge();
   createWindow();
 

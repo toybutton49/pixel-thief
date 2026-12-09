@@ -22,7 +22,7 @@ import {
 import { updateHazardsSystem } from './hazardSystem.js';
 import { updateAutomaticInteractions } from './automaticInteractions.js';
 import { switchEngineFloor } from './floorTransitions.js';
-import { updateFogOfWar } from './fogOfWar.js';
+import { resetMissionFog, updateFogOfWar } from './fogOfWar.js';
 import {
   beginEngineOutroExfil,
   createIntroCinematic,
@@ -32,13 +32,12 @@ import {
 import { HeistRenderer } from './renderer.js';
 import { handlePrimaryAttack, updateProjectilesAndGadgets, useSelectedGadget } from './simCombat.js';
 import {
-  clampCameraToMap,
   createEmptyTelemetry,
   createSubsystemHooks,
   emitNoiseEvent,
   spawnBurstParticles,
-  updateVfxLists,
 } from './simHelpers.js';
+import { clampCameraToMap, updateVfxLists } from './cameraVfx.js';
 import { buildHudSnapshot, buildMissionSummary } from './simHudBuilder.js';
 import { createInputController } from './simInput.js';
 import {
@@ -183,6 +182,7 @@ export class HeistSimulationEngine {
     this.isRepeatSeed = completedSeeds.includes(email.seed);
     this.intelOwned = new Set(Object.entries(purchasedIntel).filter(([, v]) => Boolean(v)).map(([k]) => k));
     this.map = generateMissionMap(email, purchasedIntel);
+    resetMissionFog(this.map);
     this.floorIndex = 0;
     this.renderer.invalidateCache();
     this.equippedLoadout = [...(progression.equippedLoadout || ['combat_knife', 'lockpick', 'decoy'])];

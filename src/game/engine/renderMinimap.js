@@ -49,7 +49,18 @@ export function drawMinimap(ctx, hooks, viewWidth, viewHeight) {
   for (let ty = 0; ty < floor.height; ty++) {
     for (let tx = 0; tx < floor.width; tx++) {
       if (isTileExplored(floor, tx, ty)) continue;
-      ctx.fillStyle = 'rgba(2, 6, 14, 0.94)';
+      ctx.fillStyle = '#02060e';
+      ctx.fillRect(ox + tx * scale, oy + ty * scale, scale + 0.5, scale + 0.5);
+    }
+  }
+  for (let ty = 0; ty < floor.height; ty++) {
+    for (let tx = 0; tx < floor.width; tx++) {
+      if (!isTileExplored(floor, tx, ty)) continue;
+      const tile = floor.tiles[ty][tx];
+      if (tile === 'door_locked') ctx.fillStyle = '#A78BFA';
+      else if (tile === 'door_closed') ctx.fillStyle = '#2DD4BF';
+      else if (tile === 'door_open') ctx.fillStyle = '#5EEAD4';
+      else continue;
       ctx.fillRect(ox + tx * scale, oy + ty * scale, scale, scale);
     }
   }

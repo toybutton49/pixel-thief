@@ -32,6 +32,15 @@ export function updateEnemiesSystem(hooks, dt) {
 
     if (enemy.isDown) {
       if (enemy.koTimer > 0) enemy.koTimer = Math.max(0, enemy.koTimer - dt);
+      if (enemy.temporaryKnockout && enemy.koTimer === 0) {
+        if (enemy.isConcealed || enemy.carriedByPlayer) continue;
+        enemy.isDown = false;
+        enemy.temporaryKnockout = false;
+        enemy.alertState = 'suspicious';
+        enemy.suspicion = 0.45;
+        enemy.hp = Math.max(1, enemy.hp);
+        hooks.addFloatText(enemy.x, enemy.y - 24, 'WAKING UP', '#38BDF8');
+      }
       continue;
     }
 

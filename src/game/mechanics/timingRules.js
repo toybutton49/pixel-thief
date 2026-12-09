@@ -12,10 +12,11 @@ export function createTimingChallenge(
   mods,
   hasLockpick,
   hasSecurityCodesIntel,
-  profileTimingBonus = 0
+  profileTimingBonus = 0,
+  requestedPins = 1
 ) {
   const cfg = GAME_CONFIG.timing;
-  const totalPins = 1;
+  const totalPins = Math.max(1, Math.floor(requestedPins || 1));
   const baseWidth = Math.max(cfg.minBaseWidth, cfg.baseWidth - difficulty * cfg.widthPerDifficulty);
   const lockpickBoost =
     hasLockpick && (kind === 'safe' || kind === 'locked_door' || kind === 'painting_safe')
@@ -53,6 +54,22 @@ export function stepTimingAttempt(challenge, seedOffset = 0.37) {
     challenge.cursorPos >= challenge.sweetStart && challenge.cursorPos <= challenge.sweetEnd;
 
   if (hit) {
+    if (challenge.currentPin < challenge.totalPins) {
+      const direction = challenge.currentPin % 2 === 0 ? 1 : -1;
+      const cursorPos = direction === 1 ? 0.08 + seedOffset * 0.08 : 0.88;
+      return {
+        next: {
+          ...challenge,
+          currentPin: challenge.currentPin + 1,
+          cursorPos,
+          cursorDir: direction,
+          feedbackText: `Pin ${challenge.currentPin} set. Keep going.`,
+          feedbackTone: 'good',
+          feedbackTimer: 0.5,
+        },
+        result: 'pin_cleared',
+      };
+    }
     return {
       next: {
         ...challenge,

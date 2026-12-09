@@ -5,7 +5,6 @@ export const DEFAULT_SETTINGS = {
   showMinimap: true,
   screenShake: true,
   controlPrompts: 'auto',
-  interactionAssist: true,
   keyBindings: {
     moveUp: 'KeyW',
     moveDown: 'KeyS',

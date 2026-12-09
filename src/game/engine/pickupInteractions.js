@@ -43,13 +43,6 @@ export function findNearbyManualPickup(floor, player, maxDistance = 42) {
   return nearbyPickup(candidates, floor, player, maxDistance);
 }
 
-export function findNearbyPickup(floor, player, maxDistance = 42) {
-  return (
-    findNearbyAutomaticPickup(floor, player, maxDistance) ||
-    findNearbyManualPickup(floor, player, maxDistance)
-  );
-}
-
 export function collectPickup(engine, target) {
   if (!target?.pickup || target.pickup.collected) return false;
   const pickup = target.pickup;

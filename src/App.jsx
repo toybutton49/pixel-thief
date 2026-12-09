@@ -55,24 +55,6 @@ export default function App() {
     });
     engineRef.current = engine;
     if (import.meta.env.DEV) window.__ptEngine = engine;
-    if (missionCheckpoint) {
-      let restored = false;
-      try {
-        if (missionCheckpoint.settings) game.updateSettings(missionCheckpoint.settings);
-        restored = engine.restoreMissionCheckpoint(missionCheckpoint, game.progression);
-        if (restored) {
-          setActiveEmail(missionCheckpoint.email);
-          setScreen('heist');
-          if (!game.progression.seenWelcome) game.dismissWelcome();
-        }
-      } catch {
-        // Invalid or legacy checkpoints are discarded without blocking a fresh career.
-      }
-      if (!restored) {
-        deleteMissionCheckpoint();
-        setMissionCheckpoint(null);
-      }
-    }
 
     const handleResize = () => {
       engine.resize(window.innerWidth, window.innerHeight);
@@ -152,6 +134,8 @@ export default function App() {
   }, [game]);
 
   const returnToSafehouse = useCallback(() => {
+    deleteMissionCheckpoint();
+    setMissionCheckpoint(null);
     setSummary(null);
     setScreen('safehouse');
     if (engineRef.current) {
@@ -203,6 +187,19 @@ export default function App() {
     }
   }, []);
 
+  const startNewCareer = useCallback(() => {
+    deleteMissionCheckpoint();
+    setMissionCheckpoint(null);
+    setActiveEmail(null);
+    setSummary(null);
+    const result = game.resetCampaign();
+    setScreen('title');
+    if (engineRef.current) {
+      engineRef.current.enterTitleShowcase();
+    }
+    return result;
+  }, [game]);
+
   const showWelcome = !game.progression.seenWelcome || instructionsOpen;
 
   return (
@@ -218,7 +215,11 @@ export default function App() {
 
       {screen === 'title' && (
         <TitleScreen
+          progression={game.progression}
+          missionCheckpoint={missionCheckpoint}
           onLoadIn={() => setScreen('safehouse')}
+          onResumeHeist={resumeHeist}
+          onNewCareer={startNewCareer}
           onOpenInstructions={() => setInstructionsOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -255,9 +256,7 @@ export default function App() {
           onExportSlot={game.handleExportSlot}
           onImportSlot={game.handleImportSlot}
           onResetCampaign={() => {
-            deleteMissionCheckpoint();
-            setMissionCheckpoint(null);
-            return game.resetCampaign();
+            return startNewCareer();
           }}
           onLaunchHeist={launchHeist}
           onOpenSettings={() => setSettingsOpen(true)}

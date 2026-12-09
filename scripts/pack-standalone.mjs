@@ -16,14 +16,18 @@ const stylesheetPattern = /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"'
 html = html.replace(stylesheetPattern, (tag, href) => {
   if (/^https?:\/\//i.test(href)) return '';
   const assetPath = path.join(distDir, href.replace(/^[./\\]+/, '').replace(/\//g, path.sep));
-  if (!fs.existsSync(assetPath)) return tag;
+  if (!fs.existsSync(assetPath)) {
+    throw new Error(`Required built stylesheet is missing: ${assetPath}`);
+  }
   return `<style>${fs.readFileSync(assetPath, 'utf8')}</style>`;
 });
 
 const scriptPattern = /<script\b[^>]*src=["']([^"']+)["'][^>]*><\/script>/gi;
 html = html.replace(scriptPattern, (tag, src) => {
   const assetPath = path.join(distDir, src.replace(/^[./\\]+/, '').replace(/\//g, path.sep));
-  if (!fs.existsSync(assetPath)) return tag;
+  if (!fs.existsSync(assetPath)) {
+    throw new Error(`Required built script is missing: ${assetPath}`);
+  }
   const code = fs.readFileSync(assetPath, 'utf8').replace(/<\/script/gi, '<\\/script');
   return `<script type="module">${code}</script>`;
 });
@@ -35,37 +39,12 @@ html = html
     '<head>\n    <meta name="application-name" content="Pixel Thief" />'
   );
 
-const logoPath = path.join(root, 'public', 'pixel-thief-logo.svg');
-if (fs.existsSync(logoPath)) {
-  const logoData = Buffer.from(fs.readFileSync(logoPath)).toString('base64');
-  html = html.replace(
-    /href=["'][^"']*pixel-thief-logo\.svg["']/g,
-    `href="data:image/svg+xml;base64,${logoData}"`
-  );
-  html = html.replace(
-    /content=["'][^"']*pixel-thief-logo\.svg["']/g,
-    `content="data:image/svg+xml;base64,${logoData}"`
-  );
-  html = html.replaceAll(
-    '/pixel-thief-logo.svg',
-    `data:image/svg+xml;base64,${logoData}`
-  );
-}
-
-const appIconPath = path.join(root, 'public', 'pixel-thief-logo.png');
-if (fs.existsSync(appIconPath)) {
-  const appIconData = Buffer.from(fs.readFileSync(appIconPath)).toString('base64');
-  html = html.replaceAll(
-    '/pixel-thief-logo.png',
-    `data:image/png;base64,${appIconData}`
-  );
-}
-
 const heroPath = path.join(root, 'public', 'pixel-thief-logo.jpg');
-if (fs.existsSync(heroPath)) {
-  const heroData = Buffer.from(fs.readFileSync(heroPath)).toString('base64');
-  html = html.replaceAll('/pixel-thief-logo.jpg', `data:image/jpeg;base64,${heroData}`);
+if (!fs.existsSync(heroPath)) {
+  throw new Error('The canonical Pixel Thief logo is missing.');
 }
+const heroData = Buffer.from(fs.readFileSync(heroPath)).toString('base64');
+html = html.replaceAll('/pixel-thief-logo.jpg', `data:image/jpeg;base64,${heroData}`);
 
 const embeddedPixelArt = [
   'props/bookshelf.svg',
@@ -79,12 +58,13 @@ const embeddedPixelArt = [
   'tiles/floor_marble.svg',
   'tiles/floor_vault.svg',
   'tiles/floor_wood.svg',
-  'tiles/wall.svg',
   'tiles/sidewalk.svg',
 ];
 for (const relativePath of embeddedPixelArt) {
   const assetPath = path.join(root, 'public', 'assets', 'pixel', relativePath);
-  if (!fs.existsSync(assetPath)) continue;
+  if (!fs.existsSync(assetPath)) {
+    throw new Error(`Required embedded pixel asset is missing: ${relativePath}`);
+  }
   const assetData = Buffer.from(fs.readFileSync(assetPath)).toString('base64');
   html = html.replaceAll(
     `/assets/pixel/${relativePath}`,

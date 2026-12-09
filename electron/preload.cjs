@@ -5,6 +5,8 @@ const SAVE_DIRECTORY_CHANNEL = 'pixel-thief:save-directory';
 const SAVE_KEYS = new Set([
   'pixel_thief_robintown_save_slots_v1',
   'pixel_thief_robintown_checkpoint_v1',
+  'pixel_thief_robintown_progression_v5',
+  'pixel_thief_robintown_settings_v5',
 ]);
 
 function request(operation, key, value) {

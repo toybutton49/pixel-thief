@@ -33,6 +33,7 @@ function reward(kind, label, cash = 0, xp = 0, standing = '') {
  */
 export function createMissionObjectivePlan(map) {
   const items = allItems(map);
+  const floorLabel = `${map?.floors?.length || 2} floors`;
   const primary = items.filter((item) => item.isPrimary);
   const sideTarget = items.filter((item) => item.isSideObjective);
   const valuables = items.filter(
@@ -55,11 +56,11 @@ export function createMissionObjectivePlan(map) {
       group: 'primary',
       stage: 1,
       label: 'Recover the Vault Keys',
-      description: 'Search both generated floors for all four color-coded keys.',
+      description: `Search ${floorLabel} for all four Vault Keys.`,
       isPrimary: true,
       targetCount: REQUIRED_VAULT_KEYS,
       targetIds: [],
-      location: 'Both floors',
+      location: floorLabel,
       reward: reward('gate', 'Unlocks the primary target'),
     },
     {
@@ -116,7 +117,7 @@ export function createMissionObjectivePlan(map) {
       isPrimary: false,
       targetCount: valuables.length,
       targetIds: targetIds(valuables),
-      location: 'Both floors',
+      location: floorLabel,
       reward: reward(
         'loot_xp',
         'Fenced item values plus safe and side-activity progress',
@@ -132,7 +133,7 @@ export function createMissionObjectivePlan(map) {
       isPrimary: false,
       targetCount: cctv.length > 0 ? 1 : 0,
       targetIds: targetIds(cctv),
-      location: 'Ground or target floor',
+      location: 'Any floor',
       reward: reward(
         'security',
         'Security XP and stronger stealth standing',
@@ -150,7 +151,7 @@ export function createMissionObjectivePlan(map) {
       isPrimary: false,
       targetCount: alarms.length,
       targetIds: targetIds(alarms),
-      location: 'Both floors',
+      location: floorLabel,
       reward: reward(
         'security',
         'Security XP per device and improved stealth standing',

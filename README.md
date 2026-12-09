@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/pixel-thief-logo.png" width="300" alt="Pixel Thief logo">
+  <img src="public/pixel-thief-logo.jpg" width="300" alt="Pixel Thief logo">
 </p>
 
 <h1 align="center">Pixel Thief</h1>
@@ -24,10 +24,15 @@ Open `http://localhost:3000`.
 npm run electron:portable
 ```
 
-Distribute only the resulting `PixelThief-*-Windows-x64.exe` from `release\`.
-It is a complete portable build; Node.js and an internet connection are not
-required on the target machine. Do not distribute the development checkout or
-copy an Electron executable from an unpacked folder.
+The build creates `PixelThief-*-Windows-x64.exe` and a `saves\` folder in
+`release\`. Run `npm run electron:release` to also create the GitHub-ready ZIP
+and SHA-256 checksum manifest.
+
+The ZIP is the recommended download: extract it, keep the executable and
+`saves\` folder together, and run the executable. A direct EXE download also
+works and creates `saves\` beside itself on first launch. Node.js and an
+internet connection are not required to play. Do not distribute the
+development checkout or an executable from an unpacked folder.
 
 Windows 10 64-bit or later is required. The executable is currently unsigned,
 so Windows may show an unknown-publisher warning.
@@ -69,9 +74,34 @@ Y reloads, Menu pauses, View opens the map, and the D-pad cycles tools.
 
 ## Saves
 
-Desktop saves are stored separately from the portable executable in the
-Windows user-data folder. The Safehouse Saves panel displays that folder and
-can open it. Career backups can be exported and imported as JSON.
+The desktop game creates a `saves\` folder beside the portable executable.
+Career progress, settings, save slots, and the active mission checkpoint are
+stored there as JSON files. The Safehouse Saves panel displays the folder and
+can open it. Keep that folder with the executable when moving the game, or use
+the panel to export and import career backups.
+
+On relaunch, the title screen offers **Resume Heist** when a checkpoint exists,
+or **Continue Career** when only career progress exists. Starting a new career
+requires confirmation and deletes only the active checkpoint and career, not
+the three manual save slots.
+
+## Publish to GitHub Releases
+
+Pushing a `v*` tag runs the Windows release workflow. It tests, lints, builds,
+checksums, and uploads the portable EXE, portable ZIP, and `SHA256SUMS.txt` to
+the matching GitHub Release.
+
+Before tagging, update `package.json` to the release version and commit the
+change. The tag must match the package version:
+
+```powershell
+git tag v0.0.2
+git push origin main
+git push origin v0.0.2
+```
+
+Published downloads appear under the repository's **Releases** page. The release
+workflow requires GitHub Actions with `contents: write` permission.
 
 ## Verify
 

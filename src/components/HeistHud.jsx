@@ -71,7 +71,7 @@ export function HeistHud({
         <div className="flex justify-center">
           <div className="hud-plaque px-4 py-2 text-center">
             <div className="text-[10px] font-mono uppercase tracking-widest text-[#CBD5E1]">
-              {hud.districtName} | {hud.atmosphereLabel || 'Robintown'}
+              {hud.districtName} | {hud.operationProfileLabel || hud.atmosphereLabel || 'Robintown'}
             </div>
             <div className="font-[var(--font-display)] text-sm text-[#A78BFA]">
               {isIntro ? `ARRIVING AT ${hud.archetypeLabel}` : 'GETAWAY EXFIL IN PROGRESS'}

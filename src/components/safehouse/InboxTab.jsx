@@ -93,7 +93,9 @@ export function InboxTab({
               </div>
               <div className="mission-callout mission-risk">
                 <p>RISK</p>
-                <strong>{selectedEmail.twistLabel || 'Standard Layout'}</strong>
+                <strong title={selectedEmail.twistLabel}>
+                  {selectedEmail.operationProfileLabel || selectedEmail.twistLabel || 'Standard'}
+                </strong>
               </div>
               <div className="mission-callout mission-score">
                 <p>OPTIONAL</p>

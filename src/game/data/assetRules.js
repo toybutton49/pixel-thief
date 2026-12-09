@@ -130,7 +130,7 @@ const DEFAULT_RULE = Object.freeze({
   effectScope: 'floor',
 });
 
-export const ASSET_RULES = Object.freeze(
+const ASSET_RULES = Object.freeze(
   Object.fromEntries(
     Object.entries(RULES).map(([kind, rule]) => [
       kind,

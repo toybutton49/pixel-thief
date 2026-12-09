@@ -9,10 +9,7 @@ import {
 import {
   findNearbyInteractable,
   flushPlayerFromCover,
-  findNearbyStair,
 } from './simPlayer.js';
-import { findNearbyMovableBody } from './bodyInteractions.js';
-import { findNearbyPickup } from './pickupInteractions.js';
 import { resolvePrimaryInteraction } from './interactionResolver.js';
 
 /**
@@ -76,25 +73,7 @@ export function createSubsystemHooks(engine) {
       findNearbyInteractable(
         engine.getCurrentFloor(),
         engine.player,
-        engine.settings.interactionAssist === false ? 42 : 54
-      ),
-    findNearbyPickup: () =>
-      findNearbyPickup(
-        engine.getCurrentFloor(),
-        engine.player,
-        engine.settings.interactionAssist === false ? 42 : 54
-      ),
-    findNearbyBody: () =>
-      findNearbyMovableBody(
-        engine.getCurrentFloor(),
-        engine.player,
-        engine.settings.interactionAssist === false ? 42 : 54
-      ),
-    findNearbyStair: () =>
-      findNearbyStair(
-        engine.getCurrentFloor(),
-        engine.player,
-        engine.settings.interactionAssist === false ? 42 : 54
+        GAME_CONFIG.navigation.interactionRadiusPx
       ),
     flushPlayerFromCover: (name) => flushPlayerFromCover(engine, name),
     recordUniqueAlert: (id, kind) => engine.recordUniqueAlert(id, kind),
@@ -163,56 +142,5 @@ export function spawnBurstParticles(particles, x, y, count, color, speed, size) 
   }
   if (particles.length > GAME_CONFIG.performance.maxParticles) {
     particles.splice(0, particles.length - GAME_CONFIG.performance.maxParticles);
-  }
-}
-
-export function updateVfxLists(engine, dt) {
-  for (let i = engine.ripples.length - 1; i >= 0; i--) {
-    const r = engine.ripples[i];
-    r.radius += Math.max(95, r.maxRadius * 1.8) * dt;
-    r.alpha = Math.max(0, 1 - r.radius / Math.max(24, r.maxRadius));
-    if (r.radius >= r.maxRadius) engine.ripples.splice(i, 1);
-  }
-
-  for (let i = engine.particles.length - 1; i >= 0; i--) {
-    const pt = engine.particles[i];
-    pt.x += pt.vx * dt;
-    pt.y += pt.vy * dt;
-    pt.ttl -= dt;
-    if (pt.ttl <= 0) engine.particles.splice(i, 1);
-  }
-
-  for (let i = engine.floatTexts.length - 1; i >= 0; i--) {
-    const f = engine.floatTexts[i];
-    f.y -= 18 * dt;
-    f.ttl -= dt;
-    if (f.ttl <= 0) engine.floatTexts.splice(i, 1);
-  }
-  if (engine.floatTexts.length > GAME_CONFIG.performance.maxFloatTexts) {
-    engine.floatTexts.splice(
-      0,
-      engine.floatTexts.length - GAME_CONFIG.performance.maxFloatTexts
-    );
-  }
-}
-
-export function clampCameraToMap(engine, tileSize) {
-  const floor = engine.getCurrentFloor();
-  if (!floor || !floor.width || !floor.height) return;
-  const worldW = floor.width * tileSize;
-  const worldH = floor.height * tileSize;
-  const halfViewW = engine.viewWidth / (2 * engine.zoom);
-  const halfViewH = engine.viewHeight / (2 * engine.zoom);
-
-  if (worldW <= halfViewW * 2) {
-    engine.camX = worldW / 2;
-  } else {
-    engine.camX = Math.max(halfViewW, Math.min(worldW - halfViewW, engine.camX));
-  }
-
-  if (worldH <= halfViewH * 2) {
-    engine.camY = worldH / 2;
-  } else {
-    engine.camY = Math.max(halfViewH, Math.min(worldH - halfViewH, engine.camY));
   }
 }

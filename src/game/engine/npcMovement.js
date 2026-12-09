@@ -1,7 +1,11 @@
 import { GAME_CONFIG } from '../data/gameConfig.js';
 import { TILE_SIZE } from '../data/gameData.js';
 import { normalizeAngle } from '../mechanics/rules.js';
-import { findPathAStar, isFloorTileBlocked } from '../world/astar.js';
+import {
+  findPathAStar,
+  isFloorTileBlocked,
+  isTileWalkableForAI,
+} from '../world/astar.js';
 import {
   isSafeRoamTile,
   pickSeparatedRoamGoal,
@@ -104,8 +108,22 @@ function moveAlongPath(floor, enemy, moveSpeed, dt) {
   const smoothing = Math.min(1, dt * GAME_CONFIG.navigation.npcVelocitySmoothing);
   enemy.vx += (targetVx - enemy.vx) * smoothing;
   enemy.vy += (targetVy - enemy.vy) * smoothing;
-  enemy.x += enemy.vx * dt;
-  enemy.y += enemy.vy * dt;
+  const nextX = enemy.x + enemy.vx * dt;
+  const nextY = enemy.y + enemy.vy * dt;
+  const nextTx = Math.floor(nextX / TILE_SIZE);
+  const nextTy = Math.floor(nextY / TILE_SIZE);
+  const nextTileKind = floor.tiles[nextTy]?.[nextTx];
+  if (
+    !isTileWalkableForAI(nextTileKind) ||
+    isFloorTileBlocked(floor, nextTx, nextTy)
+  ) {
+    enemy.vx = 0;
+    enemy.vy = 0;
+    enemy.pathRecalcTimer = 0;
+    return;
+  }
+  enemy.x = nextX;
+  enemy.y = nextY;
 
   const lookTile =
     distance < GAME_CONFIG.navigation.npcPathLookaheadPx && enemy.path[1]

@@ -98,19 +98,29 @@ function findSafeFloorHazardTile(
   return null;
 }
 
-export function placeFloorHazards({ floor, layout, sec, tier, isGround, rng, reserved = new Set() }) {
-  const floorPrefix = isGround ? 'f1' : 'f2';
+export function placeFloorHazards({
+  floor,
+  layout,
+  sec,
+  tier,
+  isGround,
+  rng,
+  reserved = new Set(),
+  hazardDelta = 0,
+}) {
+  const floorPrefix = `f${floor.index + 1}`;
   const exterior = computeExteriorFloodFill(floor.tiles);
   const usedWallKeys = new Set();
   const usedFloorKeys = new Set();
 
-  const desiredHazards = tier
+  const baseHazardCount = tier
     ? isGround
       ? tier.hazardCountGround
       : tier.hazardCountUpper
     : isGround
       ? sec + 1
       : sec + 2;
+  const desiredHazards = Math.max(1, baseHazardCount + hazardDelta);
 
   const hazardPool = [...layout.hazardAnchors];
   if (hazardPool.length < desiredHazards && layout.bonusSafes && layout.bonusSafes[0]) {
@@ -118,6 +128,16 @@ export function placeFloorHazards({ floor, layout, sec, tier, isGround, rng, res
       tx: layout.bonusSafes[0].tx,
       ty: layout.bonusSafes[0].ty,
       kind: 'motion_sensor',
+    });
+  }
+  while (
+    hazardPool.length < desiredHazards &&
+    layout.hazardAnchors.length > 0
+  ) {
+    const source = layout.hazardAnchors[hazardPool.length % layout.hazardAnchors.length];
+    hazardPool.push({
+      ...source,
+      kind: hazardPool.length % 2 === 0 ? 'motion_sensor' : 'pressure_plate',
     });
   }
 
