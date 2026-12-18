@@ -18,6 +18,10 @@ import {
 } from '../../src/game/engine/simInteract.js';
 import { HeistSimulationEngine } from '../../src/game/engine/simulation.js';
 import {
+  createInitialPlayer,
+  updatePlayerMovement,
+} from '../../src/game/engine/simPlayer.js';
+import {
   buildClippedConePoints,
   getNpcVisionPalette,
 } from '../../src/game/engine/visionRendering.js';
@@ -26,6 +30,43 @@ import { generateMissionMap } from '../../src/game/world/mapGenerator.js';
 import { validateMissionMap } from '../../src/game/world/mapValidator.js';
 import { hasIrregularFootprint } from '../../src/game/world/irregularFootprint.js';
 import { isWallTile } from '../../src/game/data/tileMaterials.js';
+
+test('Sprint exhaustion does not stutter between running and walking at zero stamina', () => {
+  const floor = {
+    width: 12,
+    height: 12,
+    tiles: Array.from({ length: 12 }, () => Array(12).fill('floor_wood')),
+    props: [],
+    interactables: [],
+    enemies: [],
+    stairs: [],
+    doorAnims: {},
+  };
+  const player = createInitialPlayer(96, 96, 45, 0, 0);
+  player.stamina = 0;
+  player.sprintExhausted = true;
+  const engine = {
+    player,
+    skillMods: { moveSpeedMult: 1 },
+    smokes: [],
+    getCurrentFloor: () => floor,
+    emitNoise() {},
+    addFloatText() {},
+  };
+
+  updatePlayerMovement(engine, 1, 0, true, 0.05);
+  assert.equal(player.movementState, 'walking');
+  assert.equal(player.sprintExhausted, true);
+  assert.ok(player.stamina > 0);
+
+  for (let step = 0; step < 20; step++) {
+    updatePlayerMovement(engine, 0, 0, false, 0.05);
+  }
+  updatePlayerMovement(engine, 0, 0, false, 0.05);
+  updatePlayerMovement(engine, 1, 0, true, 0.05);
+  assert.equal(player.sprintExhausted, false);
+  assert.equal(player.movementState, 'running');
+});
 
 test('Cash and keycards auto-collect while vault keys require an E interaction', () => {
   for (const target of [

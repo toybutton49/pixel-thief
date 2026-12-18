@@ -109,6 +109,7 @@ export function buildHudSnapshot(engine) {
     maxHp: Math.round(p.maxHp),
     stamina: Math.round(p.stamina),
     maxStamina: Math.round(p.maxStamina),
+    sprintExhausted: Boolean(p.sprintExhausted),
     movementState: p.movementState,
     weaponState: p.weaponState,
     hasPistolEquipped: engine.equippedLoadout.includes('pistol_9mm'),
@@ -165,12 +166,18 @@ export function buildHudSnapshot(engine) {
     beltSlots,
     lastCheckpointAt: engine.lastCheckpointAt,
     lastCheckpointKind: engine.lastCheckpointKind,
+    lastCheckpointPersistent: engine.lastCheckpointPersistent,
+    lastCheckpointMessage: engine.lastCheckpointMessage,
     objectives,
     muted: engine.isMuted(),
     debugEnabled: engine.debugFlags.enabled,
     overviewMapOpen: engine.overviewMapOpen,
     controlKeys: {
       interact: displayControl(engine, 'interact', 'KeyE'),
+      cancelTiming:
+        engine.inputScheme === 'gamepad'
+          ? displayControl(engine, 'crouch', 'KeyC')
+          : displayControl(engine, 'pause', 'Escape'),
       run: displayControl(engine, 'run', 'ShiftLeft'),
       attack: displayControl(engine, 'attack', 'KeyF'),
       gadget: displayControl(engine, 'gadget', 'KeyQ'),

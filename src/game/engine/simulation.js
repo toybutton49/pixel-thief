@@ -17,7 +17,6 @@ import { generateMissionMap } from '../world/mapGenerator.js';
 import { updateEnemiesSystem } from './aiSystem.js';
 import { soundEngine } from './audio.js';
 import {
-  createMissionSnapshot,
   restoreMissionSnapshot,
 } from './checkpointSystem.js';
 import { updateHazardsSystem } from './hazardSystem.js';
@@ -49,6 +48,14 @@ import {
   createInitialPlayer,
   updatePlayerMovement,
 } from './simPlayer.js';
+import {
+  handleEngineFocusLoss,
+  requestEngineCheckpoint,
+  setEnginePaused,
+  setEngineUiInputOnly,
+  suspendEngineBackground,
+  toggleEngineOverview,
+} from './simSession.js';
 
 export class HeistSimulationEngine {
   constructor(canvas, callbacks = {}) {
@@ -101,6 +108,8 @@ export class HeistSimulationEngine {
     this.currentEmail = null;
     this.lastCheckpointAt = null;
     this.lastCheckpointKind = null;
+    this.lastCheckpointPersistent = null;
+    this.lastCheckpointMessage = '';
     this.uiInputOnly = false;
     this.overviewMapOpen = false;
 
@@ -165,6 +174,7 @@ export class HeistSimulationEngine {
   enterTitleShowcase() {
     this.mode = 'title';
     this.overviewMapOpen = false;
+    this.input?.clearHeldInput();
     const sample = createInitialEmails()[0];
     this.map = generateMissionMap(sample, {});
     this.floorIndex = 0;
@@ -175,6 +185,7 @@ export class HeistSimulationEngine {
   }
 
   startMission({ email, progression, purchasedIntel = {} }) {
+    this.input.clearHeldInput();
     this.currentEmail = { ...email };
     this.overviewMapOpen = false;
     this.skillMods = evaluateSkillModifiers(progression.unlockedSkills || []);
@@ -226,18 +237,9 @@ export class HeistSimulationEngine {
   restoreMissionCheckpoint(checkpoint, progression) {
     return restoreMissionSnapshot(this, checkpoint, progression);
   }
-  requestMissionCheckpoint(kind = 'auto') {
-    const checkpoint = createMissionSnapshot(this, kind);
-    if (checkpoint && this.callbacks.onMissionCheckpoint) {
-      this.lastCheckpointAt = checkpoint.savedAt;
-      this.lastCheckpointKind = kind;
-      this.callbacks.onMissionCheckpoint(checkpoint);
-    }
-    return checkpoint;
-  }
+  requestMissionCheckpoint(kind = 'auto') { return requestEngineCheckpoint(this, kind); }
   skipIntro() { skipEngineIntro(this); }
   startOutroExfil() { beginEngineOutroExfil(this); }
-
   authorizeLethalForce(reason) {
     if (this.lethalAuthorized) return;
     this.lethalAuthorized = true;
@@ -249,18 +251,13 @@ export class HeistSimulationEngine {
     return switchEngineFloor(this, targetFloor, tx, ty, doorTx, doorTy);
   }
 
-  setPaused(paused) {
-    if (this.mode !== 'playing' && this.mode !== 'paused') return;
-    this.mode = paused ? 'paused' : 'playing';
-    this.pushHud();
-  }
-
+  setPaused(paused) { setEnginePaused(this, paused); }
+  handleFocusLoss() { handleEngineFocusLoss(this); }
   toggleCrouch() {
     if (this.player.isHiddenInCabinet) return;
     this.player.isCrouching = !this.player.isCrouching;
     this.pushHud();
   }
-
   selectLoadoutSlot(idx) {
     if (idx < 0 || idx >= this.equippedLoadout.length) return;
     this.selectedSlotIndex = idx;
@@ -332,7 +329,7 @@ export class HeistSimulationEngine {
   toggleMute() { this.settings.muted = soundEngine.toggleMute(); this.pushHud(); }
   isMuted() { return soundEngine.isMuted(); }
   toggleDebug() { this.debugFlags.enabled = !this.debugFlags.enabled; this.pushHud(); }
-  toggleOverviewMap() { this.overviewMapOpen = !this.overviewMapOpen; this.pushHud(); }
+  toggleOverviewMap() { toggleEngineOverview(this); }
   recordUniqueAlert(enemyId, kind) {
     const key = `${enemyId}_${kind}`;
     if (this.seenAlertIds.has(key)) return;
@@ -391,8 +388,8 @@ export class HeistSimulationEngine {
   spawnParticles(x, y, count, color, speed, size) { spawnBurstParticles(this.particles, x, y, count, color, speed, size); }
   getHudSnapshot() { return buildHudSnapshot(this); }
   pushHud() { if (this.callbacks.onHudUpdate) this.callbacks.onHudUpdate(buildHudSnapshot(this)); }
-  setBackgroundSuspended(suspended) { this.backgroundSuspended = Boolean(suspended); if (!this.backgroundSuspended) this.lastFrameTs = 0; }
-  setUiInputOnly(enabled) { this.uiInputOnly = Boolean(enabled); }
+  setBackgroundSuspended(suspended) { suspendEngineBackground(this, suspended); }
+  setUiInputOnly(enabled) { setEngineUiInputOnly(this, enabled); }
 
   startLoop() {
     const tick = (ts) => {
@@ -429,6 +426,11 @@ export class HeistSimulationEngine {
 
     if (this.mode !== 'playing') return;
 
+    if (this.overviewMapOpen) {
+      this.input.pollMovementAndGamepad();
+      return;
+    }
+
     this.elapsedTime += dt;
     const p = this.player;
     if (p.slowTimeCooldown > 0) p.slowTimeCooldown = Math.max(0, p.slowTimeCooldown - dt);
@@ -436,6 +438,7 @@ export class HeistSimulationEngine {
     const worldDt = dt * (p.slowTimeRemaining > 0 ? GAME_CONFIG.player.slowTimeWorldScale : 1.0);
 
     if (this.activeTiming) {
+      this.input.pollMovementAndGamepad();
       updateActiveTiming(this, dt);
     } else {
       const { moveX, moveY, holdingRun, mouse } = this.input.pollMovementAndGamepad();

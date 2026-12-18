@@ -32,6 +32,7 @@ export function createInitialPlayer(spawnX, spawnY, maxHp, pistolAmmoInMag, pist
     maxHp,
     stamina: GAME_CONFIG.player.baseStamina,
     maxStamina: GAME_CONFIG.player.baseStamina,
+    sprintExhausted: false,
     isCrouching: false,
     movementState: 'standing',
     weaponState: 'unarmed',
@@ -131,10 +132,19 @@ export function updatePlayerMovement(engine, moveX, moveY, holdingRun, dt) {
   const isMoving = len > 0.01;
 
   let isRunning = false;
-  if (isMoving && holdingRun && p.stamina > 2) {
+  if (!holdingRun && p.stamina >= p.maxStamina * 0.2) {
+    p.sprintExhausted = false;
+  }
+  if (
+    isMoving &&
+    holdingRun &&
+    !p.sprintExhausted &&
+    p.stamina > 2
+  ) {
     p.isCrouching = false;
     isRunning = true;
     p.stamina = Math.max(0, p.stamina - GAME_CONFIG.player.staminaDrainPerSec * dt);
+    if (p.stamina <= 0) p.sprintExhausted = true;
   } else {
     p.stamina = Math.min(p.maxStamina, p.stamina + GAME_CONFIG.player.staminaRegenPerSec * dt);
   }

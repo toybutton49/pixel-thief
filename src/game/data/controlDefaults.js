@@ -4,6 +4,7 @@ export const DEFAULT_SETTINGS = {
   soundWaveContrast: 'standard',
   showMinimap: true,
   screenShake: true,
+  autoPauseOnFocusLoss: true,
   controlPrompts: 'auto',
   keyBindings: {
     moveUp: 'KeyW',

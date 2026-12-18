@@ -1,4 +1,4 @@
-import { TILE_SIZE } from '../data/gameData.js';
+import { TILE_SIZE, XBOX_BUTTON_LABELS } from '../data/gameData.js';
 import { isWallTile } from '../data/tileMaterials.js';
 
 export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
@@ -11,6 +11,11 @@ export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
   const mapHeight = floor.height * scale;
   const x = Math.round((viewWidth - mapWidth) / 2);
   const y = Math.round((viewHeight - mapHeight) / 2);
+  const settings = hooks.getSettings();
+  const mapControl =
+    hooks.getInputScheme() === 'gamepad'
+      ? XBOX_BUTTON_LABELS[settings.gamepadBindings?.map ?? 8]
+      : (settings.keyBindings?.map || 'KeyN').replace('Key', '');
 
   ctx.fillStyle = 'rgba(5, 10, 20, 0.9)';
   ctx.fillRect(x - 20, y - 34, mapWidth + 40, mapHeight + 58);
@@ -65,5 +70,9 @@ export function drawMissionOverview(ctx, hooks, viewWidth, viewHeight) {
   ctx.font = 'bold 9px "Silkscreen", monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#CBD5E1';
-  ctx.fillText('N / MAP TO CLOSE', x + mapWidth / 2, y + mapHeight + 17);
+  ctx.fillText(
+    `${mapControl} TO CLOSE / MOVEMENT PAUSED`,
+    x + mapWidth / 2,
+    y + mapHeight + 17
+  );
 }

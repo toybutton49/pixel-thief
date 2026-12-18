@@ -12,7 +12,14 @@ export function createInputController(engine) {
   let prevGamepadButtons = [];
   let gamepadUiRafId = null;
 
+  const clearHeldInput = () => {
+    keys.clear();
+    prevGamepadButtons = [];
+    mouse.inside = false;
+  };
+
   const handleKeyDown = (e) => {
+    if (engine.uiInputOnly || engine.backgroundSuspended) return;
     const code = e.code;
     const bindings = engine.settings.keyBindings || {};
     const isAction = (action, fallback) =>
@@ -46,12 +53,14 @@ export function createInputController(engine) {
       engine.toggleDebug();
       return;
     }
-    if (isAction('map', 'KeyN')) {
+    if (isAction('map', 'KeyN') && !engine.activeTiming) {
       engine.toggleOverviewMap();
       return;
     }
     if (isAction('pause', 'Escape')) {
-      if (engine.mode === 'intro') {
+      if (engine.overviewMapOpen) {
+        engine.toggleOverviewMap();
+      } else if (engine.mode === 'intro') {
         engine.skipIntro();
       } else if (engine.activeTiming) {
         engine.cancelTiming();
@@ -60,6 +69,8 @@ export function createInputController(engine) {
       }
       return;
     }
+
+    if (engine.overviewMapOpen) return;
 
     if (engine.mode === 'intro') {
       if (isAction('interact', 'KeyE')) {
@@ -109,7 +120,8 @@ export function createInputController(engine) {
   };
 
   const handleBlur = () => {
-    keys.clear();
+    clearHeldInput();
+    engine.handleFocusLoss();
   };
 
   const handleMouseMove = (e) => {
@@ -120,6 +132,7 @@ export function createInputController(engine) {
   };
 
   const handleMouseDown = (e) => {
+    if (engine.overviewMapOpen || engine.uiInputOnly || engine.backgroundSuspended) return;
     if (engine.mode === 'intro') {
       engine.skipIntro();
       return;
@@ -150,6 +163,10 @@ export function createInputController(engine) {
   engine.canvas.addEventListener('contextmenu', handleContextMenu);
 
   function pollMovementAndGamepad() {
+    if (engine.uiInputOnly || engine.backgroundSuspended) {
+      return { moveX: 0, moveY: 0, holdingRun: false, mouse };
+    }
+
     let moveX = 0;
     let moveY = 0;
     const bindings = engine.settings.keyBindings || {};
@@ -178,37 +195,52 @@ export function createInputController(engine) {
         const actionButton = (action, fallback) => padBindings[action] ?? fallback;
 
         if (pressed(actionButton('run', 10))) holdingRun = true;
-        if (justPressed(actionButton('interact', 0))) {
+        if (justPressed(actionButton('pause', 9))) {
           engine.setInputScheme('gamepad');
-          if (engine.activeTiming) engine.triggerTimingHit();
-          else engine.handlePrimaryInteract();
+          if (engine.overviewMapOpen) engine.toggleOverviewMap();
+          else if (engine.activeTiming) engine.cancelTiming();
+          else if (engine.mode === 'playing' || engine.mode === 'paused') {
+            engine.setPaused(engine.mode !== 'paused');
+          }
+        } else if (engine.overviewMapOpen) {
+          if (justPressed(actionButton('map', 8))) engine.toggleOverviewMap();
+          prevGamepadButtons = pad.buttons.map((b) => Boolean(b && b.pressed));
+          return { moveX: 0, moveY: 0, holdingRun: false, mouse };
+        } else if (engine.activeTiming) {
+          if (justPressed(actionButton('interact', 0))) {
+            engine.setInputScheme('gamepad');
+            engine.triggerTimingHit();
+          } else if (justPressed(actionButton('crouch', 1))) {
+            engine.setInputScheme('gamepad');
+            engine.cancelTiming();
+          }
+          prevGamepadButtons = pad.buttons.map((b) => Boolean(b && b.pressed));
+          return { moveX: 0, moveY: 0, holdingRun: false, mouse };
+        } else if (justPressed(actionButton('interact', 0))) {
+          engine.setInputScheme('gamepad');
+          engine.handlePrimaryInteract();
         }
-        if (justPressed(actionButton('crouch', 1))) engine.toggleCrouch();
-        if (justPressed(actionButton('attack', 2))) engine.handlePrimaryAttack();
-        if (justPressed(actionButton('reload', 3))) engine.triggerManualReload();
-        if (justPressed(actionButton('gadget', 5))) engine.useSelectedGadget();
-        if (justPressed(actionButton('holster', 4))) engine.toggleHolster();
-        if (justPressed(actionButton('slowTime', 7))) engine.triggerSlowTime();
-        if (justPressed(actionButton('whistle', 11))) engine.triggerWhistle();
-        if (justPressed(actionButton('map', 8))) engine.toggleOverviewMap();
-        if (justPressed(actionButton('objectives', 12))) {
+        if (!engine.activeTiming && justPressed(actionButton('crouch', 1))) engine.toggleCrouch();
+        if (!engine.activeTiming && justPressed(actionButton('attack', 2))) engine.handlePrimaryAttack();
+        if (!engine.activeTiming && justPressed(actionButton('reload', 3))) engine.triggerManualReload();
+        if (!engine.activeTiming && justPressed(actionButton('gadget', 5))) engine.useSelectedGadget();
+        if (!engine.activeTiming && justPressed(actionButton('holster', 4))) engine.toggleHolster();
+        if (!engine.activeTiming && justPressed(actionButton('slowTime', 7))) engine.triggerSlowTime();
+        if (!engine.activeTiming && justPressed(actionButton('whistle', 11))) engine.triggerWhistle();
+        if (!engine.activeTiming && justPressed(actionButton('map', 8))) engine.toggleOverviewMap();
+        if (!engine.activeTiming && justPressed(actionButton('objectives', 12))) {
           window.dispatchEvent(new CustomEvent('pixel-thief:toggle-objectives'));
         }
-        if (justPressed(actionButton('previousSlot', 14))) {
+        if (!engine.activeTiming && justPressed(actionButton('previousSlot', 14))) {
           engine.selectLoadoutSlot(
             (engine.selectedSlotIndex - 1 + engine.equippedLoadout.length) %
               engine.equippedLoadout.length
           );
         }
-        if (justPressed(actionButton('nextSlot', 15))) {
+        if (!engine.activeTiming && justPressed(actionButton('nextSlot', 15))) {
           engine.selectLoadoutSlot(
             (engine.selectedSlotIndex + 1) % engine.equippedLoadout.length
           );
-        }
-        if (justPressed(actionButton('pause', 9))) {
-          if (engine.mode === 'playing' || engine.mode === 'paused') {
-            engine.setPaused(engine.mode !== 'paused');
-          }
         }
         prevGamepadButtons = pad.buttons.map((b) => Boolean(b && b.pressed));
       }
@@ -289,5 +321,12 @@ export function createInputController(engine) {
   };
   gamepadUiRafId = requestAnimationFrame(tickGamepadUi);
 
-  return { keys, mouse, pollMovementAndGamepad, pollGamepadUi, destroy };
+  return {
+    keys,
+    mouse,
+    clearHeldInput,
+    pollMovementAndGamepad,
+    pollGamepadUi,
+    destroy,
+  };
 }

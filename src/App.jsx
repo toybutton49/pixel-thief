@@ -45,12 +45,12 @@ export default function App() {
         setSummary(missionSummary);
       },
       onMissionCheckpoint: (checkpoint) => {
-        setMissionCheckpoint(
-          saveMissionCheckpoint({
-            ...checkpoint,
-            settings: { ...settingsRef.current },
-          })
-        );
+        const saved = saveMissionCheckpoint({
+          ...checkpoint,
+          settings: { ...settingsRef.current },
+        });
+        setMissionCheckpoint(saved);
+        return saved;
       },
     });
     engineRef.current = engine;
@@ -80,6 +80,9 @@ export default function App() {
     const updateSuspension = () => {
       if (engineRef.current) {
         engineRef.current.setUiInputOnly(settingsOpen);
+        if (document.hidden && screen === 'heist') {
+          engineRef.current.handleFocusLoss();
+        }
         engineRef.current.setBackgroundSuspended(
           screen === 'safehouse' || settingsOpen || document.hidden
         );
@@ -168,12 +171,7 @@ export default function App() {
   const saveAndReturnToSafehouse = useCallback(() => {
     const checkpoint = engineRef.current?.requestMissionCheckpoint('manual');
     if (!checkpoint) return;
-    setMissionCheckpoint(
-      saveMissionCheckpoint({
-        ...checkpoint,
-        settings: { ...settingsRef.current },
-      })
-    );
+    setMissionCheckpoint(checkpoint);
     setSummary(null);
     setScreen('safehouse');
     engineRef.current.enterTitleShowcase();
@@ -287,6 +285,7 @@ export default function App() {
             <TimingOverlay
               challenge={hud.activeTiming}
               interactKey={hud.controlKeys?.interact || 'E'}
+              cancelKey={hud.controlKeys?.cancelTiming || 'ESC'}
               onHit={() => engineRef.current && engineRef.current.triggerTimingHit()}
               onCancel={() => engineRef.current && engineRef.current.cancelTiming()}
             />

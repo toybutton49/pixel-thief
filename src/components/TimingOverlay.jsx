@@ -1,7 +1,13 @@
 import React from 'react';
 import { KeyRound, X } from 'lucide-react';
 
-export function TimingOverlay({ challenge, onHit, onCancel }) {
+export function TimingOverlay({
+  challenge,
+  interactKey = 'E',
+  cancelKey = 'ESC',
+  onHit,
+  onCancel,
+}) {
   if (!challenge) return null;
 
   const sweetLeftPct = challenge.sweetStart * 100;
@@ -65,7 +71,7 @@ export function TimingOverlay({ challenge, onHit, onCancel }) {
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <span className="text-[11px] text-[#CBD5E1]">
-            Stop the marker in the purple zone: [E] or OPEN
+            Stop the marker in the purple zone: [{interactKey}] · [{cancelKey}] cancel
           </span>
           <button
             type="button"

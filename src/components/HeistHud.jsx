@@ -10,13 +10,13 @@ import {
   KeyRound,
   Map,
   Pause,
-  Save,
   Settings,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { HudBelt } from './HudBelt.jsx';
 import { HudMissionsDrawer } from './HudMissionsDrawer.jsx';
+import { HudCheckpointStatus, HudStaminaMeter } from './HudStatusIndicators.jsx';
 import { GAME_CONFIG } from '../game/data/gameConfig.js';
 import {
   LoadoutPixelIcon,
@@ -100,11 +100,16 @@ export function HeistHud({
   }
 
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
+  const staminaPct = Math.max(
+    0,
+    Math.min(100, (hud.stamina / Math.max(1, hud.maxStamina)) * 100)
+  );
   const totalBag = hud.carriedLoot + hud.looseCashPicked;
   const vaultKeys = hud.vaultKeys || [];
   const keysFound = hud.vaultKeysCollected || 0;
   const keysReq = hud.vaultKeysRequired || 4;
   const allKeysReady = keysFound >= keysReq;
+  const activeObjective = hud.objectives?.find((objective) => objective.active);
 
   const stanceTitle = hud.isHidden
     ? hud.hiddenCompromised
@@ -159,7 +164,8 @@ export function HeistHud({
               </div>
             </div>
 
-            {/* Row 2: Compact Icon Status Tiles (Stance, Weapon, Stealth, Keycard) */}
+            <HudStaminaMeter hud={hud} percentage={staminaPct} />
+
             <div className="grid grid-cols-4 gap-1.5">
               <div
                 title={stanceTitle}
@@ -233,7 +239,6 @@ export function HeistHud({
               </div>
             </div>
 
-            {/* Row 3: Break the Safe 4-Vault-Key Rack */}
             <div
               className={`px-2 py-1.5 border flex items-center justify-between ${
                 allKeysReady
@@ -332,13 +337,16 @@ export function HeistHud({
               </div>
             </div>
           )}
-          {hud.primaryTargetFloorCode && (
+          {activeObjective && (
             <div className="hud-plaque px-4 py-2 text-center min-w-44">
               <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-teal-300">
-                Primary target
+                Next objective · {activeObjective.location}
               </div>
               <div className="text-sm font-bold uppercase text-[#FDE68A] mt-0.5">
-                {hud.primaryTargetKind} / {hud.primaryTargetFloorCode}
+                {activeObjective.label}
+                {activeObjective.targetCount > 1
+                  ? ` ${activeObjective.current}/${activeObjective.targetCount}`
+                  : ''}
               </div>
             </div>
           )}
@@ -430,18 +438,7 @@ export function HeistHud({
             </button>
           </div>
 
-          {hud.lastCheckpointAt && (
-            <div className="hud-plaque px-2 py-1 flex items-center gap-1.5 text-[10px] font-mono text-[#94A3B8]">
-              <Save className="w-3 h-3 text-[#2DD4BF]" />
-              <span>
-                {hud.lastCheckpointKind === 'manual' ? 'SAVED' : 'AUTOSAVED'}{' '}
-                {new Date(hud.lastCheckpointAt).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-            </div>
-          )}
+          <HudCheckpointStatus hud={hud} />
 
           {hud.debugEnabled && (
             <div className="hud-plaque p-2 text-[10px] font-mono space-y-0.5 text-[#CBD5E1] w-52">

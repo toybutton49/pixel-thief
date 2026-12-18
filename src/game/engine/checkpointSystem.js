@@ -53,6 +53,7 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
     Math.min(checkpoint.floorIndex || 0, engine.map.floors.length - 1)
   );
   engine.player = { ...checkpoint.player };
+  engine.player.sprintExhausted = Boolean(checkpoint.player.sprintExhausted);
   engine.player.vaultRevealed =
     (engine.player.collectedVaultKeys || []).length >= REQUIRED_VAULT_KEYS;
   if (engine.player.vaultRevealed) {
@@ -97,6 +98,8 @@ export function restoreMissionSnapshot(engine, checkpoint, progression) {
   engine.checkpointTimer = 30;
   engine.lastCheckpointAt = checkpoint.savedAt || null;
   engine.lastCheckpointKind = checkpoint.saveKind || 'auto';
+  engine.lastCheckpointPersistent = checkpoint.persisted !== false;
+  engine.lastCheckpointMessage = checkpoint.persistenceMessage || '';
   engine.vaultRevealNoticeTimer = 0;
   engine.camX = engine.player.x;
   engine.camY = engine.player.y;

@@ -119,6 +119,14 @@ export function SettingsModal({ settings, onChange, onClose }) {
             onClick={() => onChange({ screenShake: !settings.screenShake })}
             value={settings.screenShake ? 'On' : 'Off'}
           />
+          <SettingToggle
+            title="Auto-Pause on Focus Loss"
+            detail="Pause the heist when switching away from the game"
+            onClick={() =>
+              onChange({ autoPauseOnFocusLoss: !settings.autoPauseOnFocusLoss })
+            }
+            value={settings.autoPauseOnFocusLoss ? 'On' : 'Off'}
+          />
           <div className="parchment-inset p-3 flex items-center justify-between gap-2">
             <div>
               <p className="font-bold text-[#172033]">Control Prompts</p>

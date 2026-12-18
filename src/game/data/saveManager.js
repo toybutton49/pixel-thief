@@ -456,6 +456,8 @@ export function loadMissionCheckpoint() {
     }
     return {
       ...checkpoint,
+      persisted: true,
+      persistenceMessage: 'Checkpoint saved.',
       map: {
         ...checkpoint.map,
         floors: checkpoint.map.floors.map((floor) => {
